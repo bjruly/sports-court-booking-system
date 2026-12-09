@@ -1,0 +1,11 @@
+<Project>
+
+  <PropertyGroup>
+    <!--
+      C# Dev Kit (VS Code) đặt biến môi trường trong terminal để chèn thêm một bước ghi cache khi build.
+      Bước đó cần .NET 10 nên làm build bằng SDK 8 lỗi MSB4062. Tắt đi, kết quả build không đổi.
+    -->
+    <EnableProjectDataOnBuild>false</EnableProjectDataOnBuild>
+  </PropertyGroup>
+
+</Project>

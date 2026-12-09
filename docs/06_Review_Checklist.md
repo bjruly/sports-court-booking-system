@@ -4,6 +4,8 @@
 
 > **Lưu ý trạng thái:** Checklist này được lập trong giai đoạn thiết kế; một số mô tả “đề xuất/chờ triển khai” có thể không còn phản ánh code hiện tại. Xem [README ở thư mục gốc](../README.md) để biết trạng thái triển khai; checklist này dùng để rà soát nghiệp vụ và đồng bộ tài liệu.
 
+> **Cập nhật ERD:** sơ đồ dữ liệu đã được vẽ lại theo code hiện tại, xem [diagrams/ERD.md](../diagrams/ERD.md). Các mục dưới đây nhắc `booking_item`, `app_user.password_hash VARCHAR(100)`, `booking.customer_id` là của ERD thiết kế ban đầu và không còn khớp với schema thực tế (đặt sân lưu trực tiếp trong `Bookings`, vai trò là cột `Users.Role`).
+
 ## Mục tiêu
 
 1. Rà soát tính khả thi và nhất quán của phạm vi MVP đã chốt; không mở rộng sang toàn bộ 26 user story.
@@ -71,7 +73,7 @@ Khách vãng lai/đặt hộ, thanh toán thật, voucher, hủy/hoàn tiền, t
 - [ ] Chuyển booking sang hết hạn và nhả các khung giờ phải nguyên tử; hai yêu cầu đồng thời không được cùng giữ một khung giờ.
 - [ ] Demo kết thúc ở `PENDING`; không có thanh toán giả lập. Xác định cách ghi nhận booking hết hạn và khung giờ được mở lại.
 - [ ] Nếu thanh toán thành công sau khi booking hết hạn, áp dụng nguyên tắc báo cáo đã nêu: không chiếm lại giờ đã được đặt; xử lý hoàn tiền/đối soát theo luồng riêng khi tích hợp thanh toán.
-- [ ] Sơ đồ `03_Workflow.drawio` mô tả thanh toán online và hủy/hoàn tiền; thống nhất đây là thiết kế dài hạn hay cần cập nhật để phản ánh phạm vi MVP.
+- [ ] Sơ đồ `diagrams/03_Workflow.drawio` mô tả thanh toán online và hủy/hoàn tiền; thống nhất đây là thiết kế dài hạn hay cần cập nhật để phản ánh phạm vi MVP.
 
 ### 4. Schema và toàn vẹn dữ liệu
 
@@ -122,6 +124,6 @@ Ghi ngay trong buổi họp. Không suy diễn quyết định từ nội dung �
 ## Tài liệu cần đối chiếu
 
 - [Báo cáo đồ án](./BaoCao_Nhom_DatSanTheThao.docx)
-- [Sơ đồ quy trình](./03_Workflow.drawio)
-- [Sơ đồ ERD](./05_ERD.drawio)
+- [Sơ đồ quy trình](../diagrams/03_Workflow.drawio)
+- [Sơ đồ ERD](../diagrams/ERD.md)
 - [Trình tự công việc tiếp theo](../README.md)

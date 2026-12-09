@@ -10,7 +10,7 @@ Cần Windows và .NET 8 SDK. Từ thư mục gốc repository:
 
 ```powershell
 docker compose up -d
-dotnet run --project backend/src/SportsCourtBooking.Desktop
+dotnet run --project frontend/SportsCourtBooking.Desktop
 ```
 
 Database phải được web khởi tạo trước (migration chạy khi web khởi động). Đăng nhập bằng tài khoản quản trị viên mẫu trong [README chính](../../../README.md).

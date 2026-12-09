@@ -1,17 +1,12 @@
 # Tài liệu dự án
 
-Thư mục này lưu báo cáo, sơ đồ phân tích/thiết kế và tài liệu tham khảo.
+Thư mục này lưu báo cáo, checklist và tài liệu tham khảo. Các sơ đồ (ERD, C4, workflow, use case, wireframe) nằm riêng trong [diagrams/](../diagrams/).
 
 | File | Nội dung |
 |---|---|
 | `BaoCao_Nhom_DatSanTheThao.docx` | Báo cáo phân tích hệ thống, khảo sát công nghệ và yêu cầu nghiệp vụ. |
-| `01_C4_Context.drawio` | Bối cảnh hệ thống và các tác nhân/dịch vụ bên ngoài. |
-| `02_C4_Container.drawio` | Các container chính và cách chúng giao tiếp. |
-| `03_Workflow.drawio` | Quy trình tìm sân, giữ chỗ, thanh toán và xử lý đơn. |
-| `04_UseCase.drawio` | Use case theo vai trò khách hàng, chủ sân và quản trị viên. |
-| `05_ERD.drawio` | Mô hình dữ liệu và quan hệ giữa các thực thể. |
+| [`../diagrams/`](../diagrams/) | Toàn bộ sơ đồ: ERD, C4, workflow, use case, wireframe. |
 | `06_Review_Checklist.md` | Checklist điều phối/review phạm vi MVP, vòng đời booking, ERD và wireframe. |
-| `07_UI_Wireframe.drawio` | Prototype trực quan các màn hình web MVP. |
 | `07_UI_Wireframe.md` | Luồng UI, trạng thái màn hình và tiêu chí review/acceptance. |
 | `TLTK/` | Tài liệu mẫu và nguồn tham khảo được liệt kê hoặc dùng để định hướng báo cáo. |
 

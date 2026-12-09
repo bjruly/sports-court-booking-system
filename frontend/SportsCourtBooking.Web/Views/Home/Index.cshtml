@@ -39,72 +39,35 @@
     var culture = CultureInfo.GetCultureInfo("vi-VN");
 }
 
-<section class="hero">
-    <div class="shell hero-grid">
-        <div class="hero-copy">
-            <p class="eyebrow"><span class="eyebrow-line"></span> SÂN CHƠI CỦA BẠN, NGAY GẦN ĐÂY</p>
-            <h1>Hẹn nhau ra sân.<br /><span>Chuyện đặt lịch,</span><br />để Sân Nhà lo.</h1>
-            <p class="hero-description">Tìm sân phù hợp, xem giờ còn trống và lên lịch cho trận đấu tiếp theo.</p>
-            <a class="hero-scroll" href="#court-search"><span class="scroll-icon" aria-hidden="true">↓</span> Khám phá sân gần bạn</a>
-        </div>
-
-        <div class="hero-art" aria-label="Minh họa sân thể thao">
-            <div class="hero-art-orbit hero-art-orbit--one"></div>
-            <div class="hero-art-orbit hero-art-orbit--two"></div>
-            <div class="hero-court">
-                <div class="hero-court-half"></div>
-                <div class="hero-court-center"></div>
-                <div class="hero-court-net"></div>
-                <span class="hero-court-label">GAME<br />ON</span>
-            </div>
-            <div class="floating-note floating-note--top"><span class="floating-note-icon">✳</span><span><strong>Ra sân thôi</strong><small>Trận vui bắt đầu từ đây</small></span></div>
-            <div class="floating-note floating-note--bottom"><span class="status-pulse"></span><span><strong>Giờ trống hôm nay</strong><small>Chọn sân, xem lịch ngay</small></span><span class="note-arrow">↗</span></div>
-            <span class="hero-art-spark hero-art-spark--one">✳</span>
-            <span class="hero-art-spark hero-art-spark--two">✳</span>
-        </div>
-
-        <div class="hero-index" aria-hidden="true"><span>01</span><i></i><span>03</span></div>
-    </div>
-</section>
-
+<partial name="_Dashboard" model="Model.Dashboard" />
 <section class="search-section" id="court-search">
     <div class="shell">
-        <details class="court-search-collapse">
-        <summary class="court-search-toggle">
-    <span class="court-search-heading">
-        <span class="court-search-icon" aria-hidden="true">
-            <svg width="22" height="22" viewBox="0 0 24 24"
-                 fill="none" stroke="currentColor"
-                 stroke-width="1.7" stroke-linecap="round">
-                <path d="M4 7h16M4 17h16" />
-                <circle cx="9" cy="7" r="3" fill="currentColor"
-                        stroke="none" />
-                <circle cx="15" cy="17" r="3" fill="currentColor"
-                        stroke="none" />
-            </svg>
-        </span>
-
-        <span class="court-search-copy">
-            <strong>Tìm sân theo ý bạn</strong>
-            <small>Chọn môn, khu vực, giờ chơi và mức giá</small>
-        </span>
-    </span>
-
-    <span class="court-search-action">
-        <span class="court-search-closed">Mở bộ lọc</span>
-        <span class="court-search-open">Thu gọn</span>
-
-        <span class="court-search-arrow" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 24 24"
-                 fill="none" stroke="currentColor"
-                 stroke-width="2" stroke-linecap="round"
-                 stroke-linejoin="round">
-                <path d="m6 9 6 6 6-6" />
-            </svg>
-        </span>
-    </span>
-</summary>
-        <form class="search-panel" asp-controller="Home" asp-action="Index" method="get">
+        <details class="court-search-collapse glass reveal" open="@(Context.Request.Query.Count > 0)">
+            <summary class="court-search-toggle">
+                <span class="court-search-heading">
+                    <span class="court-search-icon" aria-hidden="true">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+                            <path d="M4 7h16M4 17h16" />
+                            <circle cx="9" cy="7" r="3" fill="currentColor" stroke="none" />
+                            <circle cx="15" cy="17" r="3" fill="currentColor" stroke="none" />
+                        </svg>
+                    </span>
+                    <span class="court-search-copy">
+                        <strong>Tìm sân theo ý bạn</strong>
+                        <small>Chọn môn, khu vực, giờ chơi và mức giá</small>
+                    </span>
+                </span>
+                <span class="court-search-action">
+                    <span class="court-search-closed">Mở bộ lọc</span>
+                    <span class="court-search-open">Thu gọn</span>
+                    <span class="court-search-arrow" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="m6 9 6 6 6-6" />
+                        </svg>
+                    </span>
+                </span>
+            </summary>
+            <form class="search-panel" asp-controller="Home" asp-action="Index" asp-fragment="court-search" method="get">
             <div class="search-intro">
                 <span class="search-icon" aria-hidden="true">⌕</span>
                 <span><strong>Tìm sân phù hợp</strong><small>Chọn tiêu chí để bắt đầu</small></span>
@@ -128,50 +91,32 @@
                 <input type="date" name="date" value="@Model.PlayDate.ToString("yyyy-MM-dd")" />
             </label>
             <label class="filter-field">
-            <label class="filter-field">
-            <span>GIỜ BẮT ĐẦU</span>
-
-            <select name="startHour">
-            <option value="">Chưa chọn</option>
-
-            @foreach (var hour in Enumerable.Range(
-            BookingRules.OpeningHour,
-            BookingRules.ClosingHour - BookingRules.OpeningHour))
-            {
-            <option value="@hour"
-                    selected="@(Model.StartHour == hour)">
-                @($"{hour:00}:00")
-            </option>
-           }
-           </select>
-           </label>
-
-           <label class="filter-field">
-           <span>GIỜ KẾT THÚC</span>
-
-           <select name="endHour">
-           <option value="">Chưa chọn</option>
-
-           @foreach (var hour in Enumerable.Range(
-            BookingRules.OpeningHour + 1,
-            BookingRules.ClosingHour - BookingRules.OpeningHour))
-           {
-            <option value="@hour"
-                    selected="@(Model.EndHour == hour)">
-                @($"{hour:00}:00")
-            </option>
-         }
-            </select>
+                <span>GIỜ BẮT ĐẦU</span>
+                <select name="startHour">
+                    <option value="">Chưa chọn</option>
+                    @foreach (var hour in Enumerable.Range(BookingRules.OpeningHour, BookingRules.ClosingHour - BookingRules.OpeningHour))
+                    {
+                        <option value="@hour" selected="@(Model.StartHour == hour)">@($"{hour:00}:00")</option>
+                    }
+                </select>
             </label>
-            <span>GIÁ TỪ (Đ/GIỜ)</span>
-
-            <input type="number" name="minPrice" min="0" step="any" value="@(Model.MinPrice?.ToString(CultureInfo.InvariantCulture))" placeholder="Ví dụ: 80000" />
-            </label>
-
             <label class="filter-field">
-            <span>GIÁ ĐẾN (Đ/GIỜ)</span>
-
-            <input type="number" name="maxPrice" min="0" step="any" value="@(Model.MaxPrice?.ToString(CultureInfo.InvariantCulture))" placeholder="Ví dụ: 150000" />
+                <span>GIỜ KẾT THÚC</span>
+                <select name="endHour">
+                    <option value="">Chưa chọn</option>
+                    @foreach (var hour in Enumerable.Range(BookingRules.OpeningHour + 1, BookingRules.ClosingHour - BookingRules.OpeningHour))
+                    {
+                        <option value="@hour" selected="@(Model.EndHour == hour)">@($"{hour:00}:00")</option>
+                    }
+                </select>
+            </label>
+            <label class="filter-field">
+                <span>GIÁ TỪ (Đ/GIỜ)</span>
+                <input type="number" name="minPrice" min="0" step="any" value="@(Model.MinPrice?.ToString(CultureInfo.InvariantCulture))" placeholder="Ví dụ: 80000" />
+            </label>
+            <label class="filter-field">
+                <span>GIÁ ĐẾN (Đ/GIỜ)</span>
+                <input type="number" name="maxPrice" min="0" step="any" value="@(Model.MaxPrice?.ToString(CultureInfo.InvariantCulture))" placeholder="Ví dụ: 150000" />
             </label>
 
             <label class="filter-field">
@@ -211,7 +156,7 @@
             <div class="court-grid">
                 @foreach (var court in Model.Courts)
                 {
-                    <article class="court-card">
+                    <article class="court-card reveal">
                         <a class="court-card-link" asp-controller="Home" asp-action="CourtDetails"
                            asp-route-id="@court.Id" asp-route-date="@Model.PlayDate.ToString("yyyy-MM-dd")"
                            aria-label="@($"Xem chi tiết {court.CourtName}")">
@@ -258,13 +203,5 @@
             <span class="footnote-mark">i</span>
             <span>Giá hiển thị là giá cơ bản mỗi giờ. Khung giờ cao điểm từ 17:00 có phụ thu.</span>
         </div>
-    </div>
-</section>
-
-<section class="closing-strip">
-    <div class="shell closing-inner">
-        <span class="closing-star" aria-hidden="true">✳</span>
-        <p>Rủ hội bạn. <strong>Chọn giờ chơi.</strong> Gặp nhau ngoài sân.</p>
-        <a asp-controller="Home" asp-action="Index">Tìm sân ngay <span aria-hidden="true">↗</span></a>
     </div>
 </section>

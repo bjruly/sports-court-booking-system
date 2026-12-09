@@ -121,4 +121,4 @@ Các màn hình có thể được nhóm thành cùng một trang Razor nếu ph
 
 ## Wireframe trực quan
 
-Mở [07_UI_Wireframe.drawio](./07_UI_Wireframe.drawio) bằng diagrams.net để xem từng màn hình prototype, gồm bố cục lịch trên desktop và mobile.
+Mở [07_UI_Wireframe.drawio](../diagrams/07_UI_Wireframe.drawio) bằng diagrams.net để xem từng màn hình prototype, gồm bố cục lịch trên desktop và mobile.

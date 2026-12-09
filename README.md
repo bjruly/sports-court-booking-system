@@ -24,7 +24,7 @@
 - **Tích hợp dự kiến:** VNPay/MoMo, email/SMS và dịch vụ bản đồ.
 - **Triển khai/chạy cục bộ:** Docker và Docker Compose (web + PostgreSQL 16 + pgAdmin).
 
-Solution .NET đã được khởi tạo trong `backend/SportsCourtBooking.sln`, gồm các project Web, Desktop, Application, Domain, Infrastructure và kiểm thử.
+Solution .NET đã được khởi tạo trong `SportsCourtBooking.sln`, gồm các project Web, Desktop, Application, Domain, Infrastructure và kiểm thử.
 
 ## Trạng thái triển khai
 
@@ -77,12 +77,18 @@ Thực hiện lần lượt theo các bước phụ thuộc nhau. Chỉ chuyển
 ├── docker-compose.yml
 ├── docs/
 │   └── ...
-├── backend/
-│   ├── SportsCourtBooking.sln
+├── diagrams/                          # ERD, C4, workflow, use case, wireframe
+│   ├── README.md
+│   ├── ERD.md
+│   └── *.drawio
+├── SportsCourtBooking.sln
+├── frontend/                          # Tầng giao diện
+│   ├── README.md
+│   ├── SportsCourtBooking.Web/
+│   └── SportsCourtBooking.Desktop/
+├── backend/                           # Nghiệp vụ, dữ liệu và kiểm thử
 │   ├── README.md
 │   ├── src/
-│   │   ├── SportsCourtBooking.Web/
-│   │   ├── SportsCourtBooking.Desktop/
 │   │   ├── SportsCourtBooking.Application/
 │   │   ├── SportsCourtBooking.Domain/
 │   │   └── SportsCourtBooking.Infrastructure/
@@ -95,8 +101,11 @@ Thực hiện lần lượt theo các bước phụ thuộc nhau. Chỉ chuyển
 
 ### Vai trò các thư mục
 
-- `docs/`: Báo cáo và sơ đồ phân tích, thiết kế hệ thống.
-- `backend/`: Solution .NET 8; `SportsCourtBooking.Web/` chứa ứng dụng MVC, `SportsCourtBooking.Desktop/` chứa ứng dụng quản trị WinForms, các project Application, Domain, Infrastructure phân chia trách nhiệm nghiệp vụ và tích hợp; `tests/` chứa project kiểm thử xUnit.
+- `docs/`: Báo cáo, checklist và tài liệu tham khảo.
+- `diagrams/`: Toàn bộ sơ đồ phân tích, thiết kế: ERD (`ERD.md` và `05_ERD.drawio`), C4, workflow, use case, wireframe.
+- `frontend/`: `SportsCourtBooking.Web/` chứa ứng dụng MVC (controller, Razor views, tài nguyên tĩnh); `SportsCourtBooking.Desktop/` chứa ứng dụng quản trị WinForms.
+- `backend/`: Các project Application, Domain, Infrastructure phân chia trách nhiệm nghiệp vụ và tích hợp; `tests/` chứa project kiểm thử xUnit.
+- `SportsCourtBooking.sln`: Solution .NET 8 gom cả hai phần, đặt ở thư mục gốc.
 - `database/`: Tài liệu và tài sản liên quan đến cơ sở dữ liệu. Lịch sử migration thực tế của EF Core nằm trong `backend/src/SportsCourtBooking.Infrastructure/Data/Migrations`.
 - `Dockerfile`, `docker-compose.yml`, `.dockerignore`, `.env.example`: cấu hình chạy ứng dụng web, PostgreSQL và pgAdmin bằng Docker; `.env` là file cục bộ của từng máy, không đưa lên repository.
 
@@ -139,10 +148,10 @@ Bạn cũng có thể tự đăng ký tài khoản Khách hàng ở trang **Tạ
 Cần Windows và .NET 8 SDK; PostgreSQL trong Docker phải đang chạy và web đã khởi động ít nhất một lần để tạo database. Ứng dụng tự đọc kết nối từ file `.env`:
 
 ```powershell
-dotnet run --project backend/src/SportsCourtBooking.Desktop
+dotnet run --project frontend/SportsCourtBooking.Desktop
 ```
 
-Chi tiết xem [README của Desktop](backend/src/SportsCourtBooking.Desktop/README.md).
+Chi tiết xem [README của Desktop](frontend/SportsCourtBooking.Desktop/README.md).
 
 ### Lệnh thường dùng
 
@@ -178,7 +187,7 @@ Muốn kết nối bằng công cụ cài trên máy (DBeaver, DataGrip...): hos
 `InitialSchema` là baseline cho schema hiện tại. Database mới sẽ tự chạy migration khi ứng dụng khởi động. Để tạo migration cho thay đổi model tiếp theo (cần .NET 8 SDK và `dotnet-ef` phiên bản 8):
 
 ```bash
-dotnet ef migrations add TenThayDoi --project backend/src/SportsCourtBooking.Infrastructure --startup-project backend/src/SportsCourtBooking.Web --output-dir Data/Migrations
+dotnet ef migrations add TenThayDoi --project backend/src/SportsCourtBooking.Infrastructure --startup-project frontend/SportsCourtBooking.Web --output-dir Data/Migrations
 ```
 
 Commit các file migration cùng thay đổi model. Ứng dụng sẽ áp dụng migration mới khi khởi động; không sửa schema trực tiếp bằng SQL hoặc `EnsureCreated` thay cho migration.
@@ -191,6 +200,6 @@ Khi khởi động, ứng dụng tự áp dụng migration. Nếu phát hiện �
 - Đã đặt `POSTGRES_PASSWORD` rồi thì đừng đổi giữa chừng; muốn đổi phải chạy `docker compose down -v` rồi chạy lại. Nếu trước đây bạn từng chạy bản cũ của dự án (dùng SQL Server), cũng nên chạy `docker compose down -v` một lần để xóa container và dữ liệu cũ.
 - Web kết nối PostgreSQL qua biến `ConnectionStrings__DefaultConnection` trong `docker-compose.yml`. Khi chạy ngoài Docker (`dotnet run`), `appsettings.json` chỉ có host, database và user (không lưu mật khẩu); hãy đặt biến môi trường `ConnectionStrings__DefaultConnection` kèm mật khẩu, ví dụ `Host=localhost;Port=5432;Database=sportscourt;Username=postgres;Password=...`, và nhớ chạy `docker compose up -d db` trước.
 - Nếu container `db` không chạy, kiểm tra `docker compose logs db`.
-- Chạy kiểm thử: `dotnet test backend/SportsCourtBooking.sln` (cần cài .NET 8 SDK).
-- Chạy test PostgreSQL tích hợp: đặt `RUN_POSTGRES_INTEGRATION_TESTS=1` và `SPORTS_COURT_TEST_CONNECTION` tới database test; ví dụ PowerShell: `$env:RUN_POSTGRES_INTEGRATION_TESTS="1"; $env:SPORTS_COURT_TEST_CONNECTION="Host=localhost;Port=5432;Database=sportscourt;Username=postgres;Password=12345"; dotnet test backend/SportsCourtBooking.sln`. Test sẽ tự tạo và dọn dữ liệu sân/người dùng riêng cho fixture.
+- Chạy kiểm thử: `dotnet test SportsCourtBooking.sln` (cần cài .NET 8 SDK).
+- Chạy test PostgreSQL tích hợp: đặt `RUN_POSTGRES_INTEGRATION_TESTS=1` và `SPORTS_COURT_TEST_CONNECTION` tới database test; ví dụ PowerShell: `$env:RUN_POSTGRES_INTEGRATION_TESTS="1"; $env:SPORTS_COURT_TEST_CONNECTION="Host=localhost;Port=5432;Database=sportscourt;Username=postgres;Password=12345"; dotnet test SportsCourtBooking.sln`. Test sẽ tự tạo và dọn dữ liệu sân/người dùng riêng cho fixture.
 - Nếu cổng `5101`, `5432` hoặc `5050` đã bị chương trình khác dùng, đổi số bên trái trong mục `ports` của `docker-compose.yml` (ví dụ `"5102:8080"`).

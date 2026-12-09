@@ -1,0 +1,206 @@
+@using System.Globalization
+@model HomeDashboardViewModel
+
+@functions {
+    // Đổi dãy số thành đường gấp khúc SVG trong khung 100 x 32.
+    static string SparkPoints(IReadOnlyList<decimal> values)
+    {
+        if (values.Count < 2)
+        {
+            return "0,28 100,28";
+        }
+
+        var min = values.Min();
+        var range = values.Max() - min;
+        return string.Join(" ", values.Select((value, index) =>
+        {
+            var x = index * 100m / (values.Count - 1);
+            var y = range == 0 ? 28m : 28m - (value - min) / range * 24m;
+            return string.Create(CultureInfo.InvariantCulture, $"{x:0.##},{y:0.##}");
+        }));
+    }
+}
+
+@{
+    var culture = CultureInfo.GetCultureInfo("vi-VN");
+    var isToday = Model.AvailabilityDate == Model.Today;
+    var dayWord = isToday ? "hôm nay" : "ngày mai";
+    var dayName = culture.DateTimeFormat.GetDayName(Model.Today.DayOfWeek);
+    var weekBookings = Model.Week.Sum(day => day.BookingCount);
+    var firstName = User.Identity?.Name?.Split(' ', StringSplitOptions.RemoveEmptyEntries).LastOrDefault();
+
+    var orbit = new (string Icon, string? Sport)[]
+    {
+        ("🏸", "Cầu lông"), ("⚽", "Bóng đá"), ("🏓", "Pickleball"),
+        ("🏆", null), ("🎾", "Tennis"), ("📍", null)
+    };
+
+    var stats = Model.IsSignedIn
+        ? new[]
+        {
+            (Icon: "📅", Value: (decimal)Model.UpcomingCount, Suffix: "", Label: "Lịch sắp tới",
+             Note: Model.PendingCount > 0 ? $"{Model.PendingCount} đơn đang chờ xác nhận" : "Trong thời gian tới",
+             Badge: "7 ngày", Series: Model.UpcomingPerDay),
+            (Icon: "⏱️", Value: (decimal)Model.PlayedHours, Suffix: "", Label: "Giờ đã chơi",
+             Note: "Từ các đơn đã xác nhận",
+             Badge: "8 tuần", Series: Model.HoursPerWeek),
+            (Icon: "💳", Value: Model.MonthValue, Suffix: "₫", Label: "Đặt sân tháng này",
+             Note: "Đơn đã xác nhận, hoàn thành",
+             Badge: $"T{Model.Today.Month}", Series: Model.ValuePerWeek),
+            (Icon: "🏟️", Value: (decimal)Model.CourtCount, Suffix: "", Label: "Sân đang mở",
+             Note: $"Giá từ {Model.LowestPrice.ToString("N0", culture)}₫/giờ",
+             Badge: $"{Model.FacilityCount} cơ sở", Series: Model.PriceSpread)
+        }
+        : new[]
+        {
+            (Icon: "📍", Value: (decimal)Model.FacilityCount, Suffix: "", Label: "Cơ sở thể thao",
+             Note: "Đã được duyệt", Badge: "TP.HCM", Series: (IReadOnlyList<decimal>)[]),
+            (Icon: "🏟️", Value: (decimal)Model.CourtCount, Suffix: "", Label: "Sân đang mở",
+             Note: "Sẵn sàng nhận đặt", Badge: "Online", Series: (IReadOnlyList<decimal>)[]),
+            (Icon: "💳", Value: Model.LowestPrice, Suffix: "₫", Label: "Giá thấp nhất",
+             Note: "Mỗi giờ chơi", Badge: "/giờ", Series: Model.PriceSpread),
+            (Icon: "⏱️", Value: (decimal)Model.FreeSlots, Suffix: "", Label: $"Giờ trống {dayWord}",
+             Note: "Cộng trên tất cả sân", Badge: Model.AvailabilityDate.ToString("dd/MM"), Series: (IReadOnlyList<decimal>)[])
+        };
+}
+
+<section class="dash">
+    <div class="dash-hero reveal" data-tilt>
+        <div class="dash-hero-copy">
+            <span class="dash-pill"><i class="live-dot"></i> @Model.CourtCount sân đang mở · @Model.FacilityCount cơ sở</span>
+            <h1>
+                @if (Model.IsSignedIn)
+                {
+                    @: @firstName ơi, sân đang<br /><em>chờ</em> bạn đó
+                }
+                else
+                {
+                    @: Hẹn nhau ra sân,<br /><em>đặt lịch</em> thật nhanh
+                }
+            </h1>
+            <p>Còn @Model.FreeSlots khung giờ trống @dayWord. Chọn sân, chọn giờ và giữ chỗ trong vài bước.</p>
+            <dl class="dash-hero-stats">
+                <div><dt data-count="@Model.FreeSlots">@Model.FreeSlots</dt><dd>giờ trống</dd></div>
+                <div><dt data-count="@Model.CourtCount">@Model.CourtCount</dt><dd>sân</dd></div>
+                <div><dt data-count="@(Model.IsSignedIn ? Model.UpcomingCount : Model.FacilityCount)">@(Model.IsSignedIn ? Model.UpcomingCount : Model.FacilityCount)</dt><dd>@(Model.IsSignedIn ? "lịch sắp tới" : "cơ sở")</dd></div>
+            </dl>
+            <div class="dash-hero-actions">
+                <a class="pill-btn pill-btn--light" href="#court-search">Đặt sân ngay <span aria-hidden="true">↗</span></a>
+                @if (Model.IsSignedIn)
+                {
+                    <a class="pill-btn pill-btn--ghost" asp-controller="Booking" asp-action="My">Lịch của tôi</a>
+                }
+                else
+                {
+                    <a class="pill-btn pill-btn--ghost" asp-controller="Home" asp-action="Register">+ Tạo tài khoản</a>
+                }
+            </div>
+        </div>
+
+        <div class="dash-ring">
+            <svg viewBox="0 0 120 120" aria-hidden="true">
+                <circle class="dash-ring-track" cx="60" cy="60" r="52" />
+                <circle class="dash-ring-value" cx="60" cy="60" r="52" pathLength="100"
+                        style="--ring: @Model.FreePercent" />
+            </svg>
+            <div class="dash-ring-label">
+                <strong><span data-count="@Model.FreePercent">@Model.FreePercent</span>%</strong>
+                <small>còn trống @dayWord</small>
+            </div>
+            @for (var i = 0; i < orbit.Length; i++)
+            {
+                if (orbit[i].Sport is { } sport)
+                {
+                    <a class="orbit orbit--@i" asp-controller="Home" asp-action="Index" asp-route-sport="@sport" asp-fragment="court-search" title="Tìm sân @sport" aria-label="Tìm sân @sport"><span>@orbit[i].Icon</span></a>
+                }
+                else
+                {
+                    <span class="orbit orbit--@i" aria-hidden="true"><span>@orbit[i].Icon</span></span>
+                }
+            }
+        </div>
+    </div>
+
+    <aside class="dash-calendar glass reveal">
+        <header>
+            <span class="dash-calendar-number">@Model.Today.Day.ToString("00")</span>
+            <div>
+                <strong>@culture.TextInfo.ToUpper(dayName[..1])@dayName[1..]</strong>
+                <small>Tháng @Model.Today.Month, @Model.Today.Year@(Model.IsSignedIn ? $" · {weekBookings} lịch tuần này" : "")</small>
+            </div>
+        </header>
+
+        <ol class="dash-week">
+            @foreach (var day in Model.Week)
+            {
+                var label = day.Date.DayOfWeek == DayOfWeek.Sunday ? "CN" : $"T{(int)day.Date.DayOfWeek + 1}";
+                var classes = (day.Date == Model.Today ? "is-today " : "") + (day.BookingCount > 0 ? "has-booking " : "") + (day.Date < Model.Today ? "is-past" : "");
+                <li class="@classes">
+                    @if (day.Date < Model.Today)
+                    {
+                        <span><small>@label</small><b>@day.Date.Day</b></span>
+                    }
+                    else
+                    {
+                        <a asp-controller="Home" asp-action="Index" asp-route-date="@day.Date.ToString("yyyy-MM-dd")" asp-fragment="court-search" title="Tìm sân ngày @day.Date.ToString("dd/MM")"><small>@label</small><b>@day.Date.Day</b></a>
+                    }
+                </li>
+            }
+        </ol>
+
+        <div class="dash-agenda">
+            @foreach (var booking in Model.Agenda)
+            {
+                <a class="agenda-item" asp-controller="Booking" asp-action="Details" asp-route-id="@booking.Id">
+                    <time>@booking.StartTime.ToString("HH:mm")</time>
+                    <span>
+                        <strong>@booking.CourtName</strong>
+                        <small>@booking.BookingDate.ToString("dd/MM") · @BookingStatusDisplay.Label(booking.Status)</small>
+                    </span>
+                    @if (booking == Model.Agenda[0])
+                    {
+                        <em>Tiếp theo</em>
+                    }
+                </a>
+            }
+            @if (Model.Agenda.Count == 0)
+            {
+                <div class="agenda-empty">
+                    <span aria-hidden="true">🗓️</span>
+                    @if (Model.IsSignedIn)
+                    {
+                        <p>Bạn chưa có lịch sắp tới.</p>
+                        <a href="#court-search">Chọn sân ngay →</a>
+                    }
+                    else
+                    {
+                        <p>Đăng nhập để xem lịch của bạn.</p>
+                        <a asp-controller="Home" asp-action="Login">Đăng nhập →</a>
+                    }
+                </div>
+            }
+        </div>
+    </aside>
+
+    <div class="dash-stats">
+        @for (var i = 0; i < stats.Length; i++)
+        {
+            var stat = stats[i];
+            <article class="stat-card glass reveal @(i == 2 ? "stat-card--accent" : "")">
+                <header>
+                    <span class="stat-icon" aria-hidden="true">@stat.Icon</span>
+                    <span class="stat-badge">@stat.Badge</span>
+                </header>
+                <strong class="stat-value @(stat.Value >= 1_000_000 ? "stat-value--long" : "")"><span data-count="@stat.Value.ToString("0", CultureInfo.InvariantCulture)">@stat.Value.ToString("N0", culture)</span>@stat.Suffix</strong>
+                <span class="stat-label">@stat.Label</span>
+                <small>@stat.Note</small>
+                @if (stat.Series.Count > 1)
+                {
+                    <svg class="spark" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true">
+                        <polyline points="@SparkPoints(stat.Series)" pathLength="100" />
+                    </svg>
+                }
+            </article>
+        }
+    </div>
+</section>

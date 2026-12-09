@@ -3,21 +3,23 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{95DF7DD9-864A-4A49-9C84-C021F6DE3FEF}"
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "backend", "backend", "{95DF7DD9-864A-4A49-9C84-C021F6DE3FEF}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SportsCourtBooking.Domain", "src\SportsCourtBooking.Domain\SportsCourtBooking.Domain.csproj", "{D9F8F800-E4D6-465C-95AA-61F40A249162}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SportsCourtBooking.Domain", "backend\src\SportsCourtBooking.Domain\SportsCourtBooking.Domain.csproj", "{D9F8F800-E4D6-465C-95AA-61F40A249162}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SportsCourtBooking.Application", "src\SportsCourtBooking.Application\SportsCourtBooking.Application.csproj", "{4AF1CB03-14A8-42A7-85F8-44D36A5A19EB}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SportsCourtBooking.Application", "backend\src\SportsCourtBooking.Application\SportsCourtBooking.Application.csproj", "{4AF1CB03-14A8-42A7-85F8-44D36A5A19EB}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SportsCourtBooking.Infrastructure", "src\SportsCourtBooking.Infrastructure\SportsCourtBooking.Infrastructure.csproj", "{01C69D90-4907-4499-ABAE-02004DEF5F87}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SportsCourtBooking.Infrastructure", "backend\src\SportsCourtBooking.Infrastructure\SportsCourtBooking.Infrastructure.csproj", "{01C69D90-4907-4499-ABAE-02004DEF5F87}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SportsCourtBooking.Web", "src\SportsCourtBooking.Web\SportsCourtBooking.Web.csproj", "{47E5F280-A8B3-4604-A062-9B3303C6F1E1}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SportsCourtBooking.Web", "frontend\SportsCourtBooking.Web\SportsCourtBooking.Web.csproj", "{47E5F280-A8B3-4604-A062-9B3303C6F1E1}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{F7AEEE9D-696E-4869-B836-62F39FA2724B}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SportsCourtBooking.Tests", "tests\SportsCourtBooking.Tests\SportsCourtBooking.Tests.csproj", "{BDADA881-5056-46C4-B1F5-9AFA5CA4B6B3}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SportsCourtBooking.Tests", "backend\tests\SportsCourtBooking.Tests\SportsCourtBooking.Tests.csproj", "{BDADA881-5056-46C4-B1F5-9AFA5CA4B6B3}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SportsCourtBooking.Desktop", "src\SportsCourtBooking.Desktop\SportsCourtBooking.Desktop.csproj", "{96A7F064-43BC-4953-BEAD-9F3CB35DE32D}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SportsCourtBooking.Desktop", "frontend\SportsCourtBooking.Desktop\SportsCourtBooking.Desktop.csproj", "{96A7F064-43BC-4953-BEAD-9F3CB35DE32D}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "frontend", "frontend", "{6B1F0C7E-3D52-4E0A-9B8E-2C4A7F5D1E93}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -57,8 +59,8 @@ Global
 		{D9F8F800-E4D6-465C-95AA-61F40A249162} = {95DF7DD9-864A-4A49-9C84-C021F6DE3FEF}
 		{4AF1CB03-14A8-42A7-85F8-44D36A5A19EB} = {95DF7DD9-864A-4A49-9C84-C021F6DE3FEF}
 		{01C69D90-4907-4499-ABAE-02004DEF5F87} = {95DF7DD9-864A-4A49-9C84-C021F6DE3FEF}
-		{47E5F280-A8B3-4604-A062-9B3303C6F1E1} = {95DF7DD9-864A-4A49-9C84-C021F6DE3FEF}
+		{47E5F280-A8B3-4604-A062-9B3303C6F1E1} = {6B1F0C7E-3D52-4E0A-9B8E-2C4A7F5D1E93}
 		{BDADA881-5056-46C4-B1F5-9AFA5CA4B6B3} = {F7AEEE9D-696E-4869-B836-62F39FA2724B}
-		{96A7F064-43BC-4953-BEAD-9F3CB35DE32D} = {95DF7DD9-864A-4A49-9C84-C021F6DE3FEF}
+		{96A7F064-43BC-4953-BEAD-9F3CB35DE32D} = {6B1F0C7E-3D52-4E0A-9B8E-2C4A7F5D1E93}
 	EndGlobalSection
 EndGlobal

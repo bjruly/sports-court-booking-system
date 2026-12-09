@@ -71,7 +71,7 @@
 
 ### ⏱️ Phần 4: Góc nhìn Quản trị & Cơ chế Giữ chỗ 10 phút (1.5 phút)
 * **Thao tác màn hình (Thành viên 4):**
-  1. Mở ứng dụng WinForms: `dotnet run --project backend/src/SportsCourtBooking.Desktop`.
+  1. Mở ứng dụng WinForms: `dotnet run --project frontend/SportsCourtBooking.Desktop`.
   2. Tại cửa sổ đăng nhập, nhập tài khoản Admin:
      - Email: `admin@sportscourt.vn`
      - Mật khẩu: `Admin@123`
@@ -92,7 +92,7 @@
 ### ⏱️ Phần 5: Điểm sáng Kỹ thuật, Unit Tests & Tổng kết (1.5 phút)
 * **Thao tác màn hình (Thành viên 5):**
   1. Mở cửa sổ Terminal (VS Code hoặc PowerShell).
-  2. Gõ lệnh: `dotnet test backend/SportsCourtBooking.sln`
+  2. Gõ lệnh: `dotnet test SportsCourtBooking.sln`
   3. Kết quả chạy hiện tại: **Passed: 107, Failed: 0, Skipped: 2, Total: 109** (ngày 20/11/2026); hai test PostgreSQL được báo skipped ở lần chạy mặc định và đã chạy riêng trên database cô lập: **2 pass, 0 fail**. Chạy lại trước buổi demo nếu bộ test thay đổi.
   4. Mở file [BookingSchemaExtensions.cs](backend/src/SportsCourtBooking.Infrastructure/Data/BookingSchemaExtensions.cs) hoặc [BookingService.cs](backend/src/SportsCourtBooking.Infrastructure/Services/BookingService.cs).
 * **Lời thoại gợi ý (Thành viên 5):**
@@ -110,7 +110,7 @@
 - [ ] **Mở sẵn trình duyệt:**
   - Tab 1: `http://localhost:5101` (chưa đăng nhập, sẵn sàng demo).
   - Tab 2: `http://localhost:5050` (pgAdmin - phòng khi thầy muốn xem dữ liệu trong bảng CSDL).
-- [ ] **Mở sẵn Terminal tại thư mục dự án:** Sẵn sàng gõ lệnh `dotnet test backend/SportsCourtBooking.sln` khi thầy muốn xem test case.
+- [ ] **Mở sẵn Terminal tại thư mục dự án:** Sẵn sàng gõ lệnh `dotnet test SportsCourtBooking.sln` khi thầy muốn xem test case.
 - [ ] **Mật khẩu & Tài khoản nhớ nằm lòng:**
   - Admin: `admin@sportscourt.vn` / `Admin@123`
   - Khách: `khachhang@gmail.com` / `Customer@123`
@@ -138,15 +138,15 @@ Nội dung dưới đây được nối từ `docs/CodeReview_QnA.md`, đối ch
 
 | Nội dung | Giá trị và cách trả lời | Vị trí code |
 | :--- | :--- | :--- |
-| Cookie Session | **8 giờ**, `ExpireTimeSpan = TimeSpan.FromHours(8)`; có `SlidingExpiration = true`, nên phiên có thể được gia hạn khi tiếp tục sử dụng. Không phải ASP.NET Session lưu ở server. | `backend/src/SportsCourtBooking.Web/Program.cs` |
+| Cookie Session | **8 giờ**, `ExpireTimeSpan = TimeSpan.FromHours(8)`; có `SlidingExpiration = true`, nên phiên có thể được gia hạn khi tiếp tục sử dụng. Không phải ASP.NET Session lưu ở server. | `frontend/SportsCourtBooking.Web/Program.cs` |
 | Pending booking | **10 phút**, `Booking.PendingExpirationMinutes`; lưu `CreatedAt`/`ExpiresAt` theo UTC. `ExpiresAt = CreatedAt + 10 phút`; đơn được chủ sân xác nhận trước hạn sẽ bỏ `ExpiresAt`. | `backend/src/SportsCourtBooking.Domain/Entities/Booking.cs`, `backend/src/SportsCourtBooking.Infrastructure/Services/BookingService.cs` |
-| Worker quét | **15 giây**, `PeriodicTimer(ScanInterval)`; tạo DI scope riêng mỗi lượt. Có quét ngay khi worker khởi động; không đồng nghĩa đơn luôn đổi trạng thái chính xác ở giây hết hạn. | `backend/src/SportsCourtBooking.Web/Services/PendingBookingExpirationWorker.cs` |
+| Worker quét | **15 giây**, `PeriodicTimer(ScanInterval)`; tạo DI scope riêng mỗi lượt. Có quét ngay khi worker khởi động; không đồng nghĩa đơn luôn đổi trạng thái chính xác ở giây hết hạn. | `frontend/SportsCourtBooking.Web/Services/PendingBookingExpirationWorker.cs` |
 | Giờ mở/đóng cửa | **06:00–22:00**; khung cuối là **21:00–22:00**, tối đa **4 giờ liên tiếp**. Đây là giới hạn chung trong `BookingRules`; giờ riêng trên hồ sơ cơ sở chưa được áp dụng đầy đủ vào lịch đặt. | `backend/src/SportsCourtBooking.Application/Rules/BookingRules.cs` |
 | Khung giờ vàng | Mặc định **từ 17:00**, phụ thu **50.000₫/giờ**. Có cấu hình `PeakStartHour` và `PeakSurcharge` riêng từng sân; không khẳng định mọi sân đều luôn dùng mặc định. Ví dụ sân 80.000₫/giờ: 16:00–18:00 = 80.000 + 130.000 = **210.000₫**. | `BookingRules.cs`, `backend/src/SportsCourtBooking.Domain/Entities/Court.cs`, `BookingService.cs` |
 | PostgreSQL Advisory lock timeout | **10 giây**, `SET LOCAL lock_timeout = '10s'`, rồi `pg_advisory_xact_lock(hashtext(lockKey))` theo sân/ngày. Đây là thời gian tối đa chờ khóa trong transaction, không phải TTL giữ chỗ hay thời hạn chạy toàn bộ request. Khóa được nhả khi commit/rollback. | `backend/src/SportsCourtBooking.Infrastructure/Services/BookingService.cs` |
 | Múi giờ | **UTC+7** qua `VietnamClock` cho ngày/giờ chơi; UTC cho thời điểm tạo đơn, hết hạn, check-in. `BookingDate`/`StartTime`/`EndTime` là ngày/giờ địa phương, không tự cộng thêm 7 giờ vào các trường này. | `backend/src/SportsCourtBooking.Application/Common/VietnamClock.cs` |
 
-**Số test đã kiểm chứng:** `dotnet test backend/SportsCourtBooking.sln` đạt **107 pass, 0 fail, 2 skipped, tổng 109**. Hai test PostgreSQL đã được kiểm chứng riêng trên database cô lập: **2 pass, 0 fail**. Chúng chỉ chạy khi bật `RUN_POSTGRES_INTEGRATION_TESTS=1` và cung cấp `SPORTS_COURT_TEST_CONNECTION` trỏ tới database test riêng. Không tính hai test chưa chạy là pass, không chạy chúng trên database demo đang phục vụ: phần chuẩn bị schema hiện có thao tác dọn dữ liệu.
+**Số test đã kiểm chứng:** `dotnet test SportsCourtBooking.sln` đạt **107 pass, 0 fail, 2 skipped, tổng 109**. Hai test PostgreSQL đã được kiểm chứng riêng trên database cô lập: **2 pass, 0 fail**. Chúng chỉ chạy khi bật `RUN_POSTGRES_INTEGRATION_TESTS=1` và cung cấp `SPORTS_COURT_TEST_CONNECTION` trỏ tới database test riêng. Không tính hai test chưa chạy là pass, không chạy chúng trên database demo đang phục vụ: phần chuẩn bị schema hiện có thao tác dọn dữ liệu.
 
 **Demo Chủ sân:** đăng nhập `chusan@sportscourt.vn` / `Owner@123`, bấm **Trang Chủ Sân** trên navbar hoặc mở `/Owner` (`/Owner/Index`). Seed đã có `CourtOwner` với ID 3 trong `AppDbContext.SeedData`; `Program.cs` bổ sung tài khoản theo email nếu còn thiếu khi khởi động. Không cần tạo lại tài khoản hoặc khởi động lại Docker để demo nếu đăng nhập đã thành công.
 
@@ -174,7 +174,7 @@ Nội dung dưới đây được nối từ `docs/CodeReview_QnA.md`, đối ch
 ### 5.2. Nhóm câu hỏi về Dependency Injection (DI) & Vòng đời Service
 
 #### ❓ Câu 2: Trong `Program.cs`, tại sao lại dùng các Lifetime khác nhau (Singleton, Scoped, HostedService)?
-* **Vị trí code:** [backend/src/SportsCourtBooking.Web/Program.cs](backend/src/SportsCourtBooking.Web/Program.cs)
+* **Vị trí code:** [frontend/SportsCourtBooking.Web/Program.cs](frontend/SportsCourtBooking.Web/Program.cs)
 * **Trả lời:**
   * **`AddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>()`:**
     - Lớp này hoàn toàn **không lưu trạng thái (stateless)**, chỉ thực hiện thuật toán tính toán băm mật khẩu. Dùng `Singleton` để ứng dụng chỉ tạo đúng 1 đối tượng duy nhất xuyên suốt thời gian chạy, giúp tiết kiệm bộ nhớ RAM.
@@ -185,7 +185,7 @@ Nội dung dưới đây được nối từ `docs/CodeReview_QnA.md`, đối ch
     - Đăng ký một tiến trình nền chạy độc lập với các HTTP Request, khởi động cùng ứng dụng web để thực thi tác vụ quét dọn đơn hàng định kỳ.
 
 #### ❓ Câu 3 (Câu hỏi bẫy): *"Worker chạy ngầm là Singleton, tại sao nó có thể gọi được `PendingBookingExpirationService` vốn là Scoped?"*
-* **Vị trí code:** [PendingBookingExpirationWorker.cs](backend/src/SportsCourtBooking.Web/Services/PendingBookingExpirationWorker.cs)
+* **Vị trí code:** [PendingBookingExpirationWorker.cs](frontend/SportsCourtBooking.Web/Services/PendingBookingExpirationWorker.cs)
 * **Trả lời:**
   > *"Dạ thưa Thầy, đây là lỗi **Captive Dependency** kinh điển nếu inject trực tiếp Scoped service vào Singleton Worker.*
   > *Nhóm đã xử lý chuẩn mực bằng cách: Worker chỉ nhận vào `IServiceScopeFactory`. Trong mỗi chu kỳ 15 giây quét dọn, Worker chủ động tạo một Scope con bằng lệnh:*
@@ -221,7 +221,7 @@ Nội dung dưới đây được nối từ `docs/CodeReview_QnA.md`, đối ch
   * **Lớp 2: Kiểm tra xác thực (`[Authorize]`):**
     - Nếu không có Cookie phiên hợp lệ, server trả về mã lỗi HTTP 401 Unauthorized / chuyển hướng về trang Login.
   * **Lớp 3: Bỏ qua `UserId` do client gửi lên:**
-    - Trong [BookingController.cs](backend/src/SportsCourtBooking.Web/Controllers/BookingController.cs), `UserId` của người đặt luôn được lấy trực tiếp từ **Claims của Cookie đăng nhập** (`User.GetUserId()`), hacker không thể mạo danh ID của người khác.
+    - Trong [BookingController.cs](frontend/SportsCourtBooking.Web/Controllers/BookingController.cs), `UserId` của người đặt luôn được lấy trực tiếp từ **Claims của Cookie đăng nhập** (`User.GetUserId()`), hacker không thể mạo danh ID của người khác.
   * **Lớp 4: Server-side Business Rules Validation:**
     - Cho dù client can thiệp mã JavaScript để chọn 10 khung giờ hoặc chọn giờ âm, hàm `BookingRules.TryNormalizeHours` và `BookingRules.ValidateTimeRange` ở server sẽ kiểm tra lại toàn bộ và chặn ngay lập tức.
 

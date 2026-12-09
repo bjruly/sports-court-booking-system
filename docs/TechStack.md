@@ -154,33 +154,36 @@ Bài toán phức tạp nhất của hệ thống đặt sân là khi hai hoặc
 ## 5. Cấu trúc Solution Phân lớp (.NET Solution Structure)
 
 ```text
-backend/
+.
 ├── SportsCourtBooking.sln
-├── src/
-│   ├── SportsCourtBooking.Domain/            # Lớp Thực thể cốt lõi
-│   │   ├── Entities/                         # User, Court, Booking, CourtType, Payment, Review
-│   │   └── Enums/                            # BookingStatus, CourtStatus, UserRole
-│   │
-│   ├── SportsCourtBooking.Application/       # Lớp Logic nghiệp vụ & Giao tiếp
-│   │   ├── Common/                           # VietnamClock
-│   │   ├── DTOs/                             # AuthDto, BookingDto, CourtDto
-│   │   ├── Interfaces/                       # IAuthService, IBookingService, ICourtService
-│   │   └── Rules/                            # BookingRules (Giờ mở cửa, tính tiền, validate)
-│   │
-│   ├── SportsCourtBooking.Infrastructure/    # Lớp Triển khai Hạ tầng & Dữ liệu
-│   │   ├── Data/                             # AppDbContext, SeedData, SequenceSync, SchemaExtensions
-│   │   ├── Security/                         # Pbkdf2PasswordHasher
-│   │   └── Services/                         # AuthService, BookingService, CourtService, ExpirationService
-│   │
-│   └── SportsCourtBooking.Web/               # Lớp Trình diễn Ứng dụng Web (MVC)
-│       ├── Controllers/                      # HomeController, BookingController, AuthController
-│       ├── Models/                           # ViewModels (Catalog, Schedule, Review, Account)
-│       ├── Services/                         # PendingBookingExpirationWorker (BackgroundService)
-│       ├── Views/                            # Razor Views theo từng Controller
-│       └── wwwroot/                          # CSS, JS, hình ảnh, assets
+├── frontend/                                 # Tầng Trình diễn
+│   ├── SportsCourtBooking.Web/               # Ứng dụng Web (MVC)
+│   │   ├── Controllers/                      # HomeController, BookingController, AuthController
+│   │   ├── Models/                           # ViewModels (Catalog, Schedule, Review, Account)
+│   │   ├── Services/                         # PendingBookingExpirationWorker (BackgroundService)
+│   │   ├── Views/                            # Razor Views theo từng Controller
+│   │   └── wwwroot/                          # CSS, JS, hình ảnh, assets
+│   └── SportsCourtBooking.Desktop/           # Ứng dụng quản trị Windows Forms
 │
-└── tests/
-    └── SportsCourtBooking.Tests/             # 104 unit tests + 2 PostgreSQL integration tests
+└── backend/
+    ├── src/
+    │   ├── SportsCourtBooking.Domain/        # Lớp Thực thể cốt lõi
+    │   │   ├── Entities/                     # User, Court, Booking, CourtType, Payment, Review
+    │   │   └── Enums/                        # BookingStatus, CourtStatus, UserRole
+    │   │
+    │   ├── SportsCourtBooking.Application/   # Lớp Logic nghiệp vụ & Giao tiếp
+    │   │   ├── Common/                       # VietnamClock
+    │   │   ├── DTOs/                         # AuthDto, BookingDto, CourtDto
+    │   │   ├── Interfaces/                   # IAuthService, IBookingService, ICourtService
+    │   │   └── Rules/                        # BookingRules (Giờ mở cửa, tính tiền, validate)
+    │   │
+    │   └── SportsCourtBooking.Infrastructure/ # Lớp Triển khai Hạ tầng & Dữ liệu
+    │       ├── Data/                         # AppDbContext, SeedData, SequenceSync, SchemaExtensions
+    │       ├── Security/                     # Pbkdf2PasswordHasher
+    │       └── Services/                     # AuthService, BookingService, CourtService, ExpirationService
+    │
+    └── tests/
+        └── SportsCourtBooking.Tests/         # 104 unit tests + 2 PostgreSQL integration tests
 ```
 
 ---

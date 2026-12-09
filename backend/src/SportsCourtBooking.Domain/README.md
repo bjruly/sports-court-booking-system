@@ -13,7 +13,7 @@ Chứa mô hình cốt lõi và các quy tắc nghiệp vụ độc lập với 
 
 ```text
 SportsCourtBooking.Domain/
-├── Entities/                  # Chứa các lớp thực thể ánh xạ với sơ đồ ERD (05_ERD.drawio)
+├── Entities/                  # Chứa các lớp thực thể ánh xạ với sơ đồ ERD (diagrams/ERD.md)
 │   ├── BaseEntity.cs          # Lớp cơ sở dùng chung (Id, CreatedAt, UpdatedAt)
 │   ├── User.cs                # Thực thể Người dùng (Khách hàng, Nhân viên, Admin)
 │   ├── CourtType.cs           # Thực thể Loại sân (Cầu lông, Bóng đá, Tennis, Pickleball...)

@@ -176,6 +176,9 @@ public class HomeController : Controller
         Sport = sport,
         Area = area,
         PlayDate = date ?? VietnamClock.Today.AddDays(1),
+        StartHour = startHour,
+        EndHour = endHour,
+        Dashboard = await BuildDashboardAsync(),
         MinPrice = minPrice,
         MaxPrice = maxPrice,
         SortBy = selectedSort,
@@ -438,6 +441,20 @@ public class HomeController : Controller
     public IActionResult Error()
     {
         return View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
+    }
+
+    private async Task<HomeDashboardViewModel> BuildDashboardAsync()
+    {
+        var now = VietnamClock.Now;
+        var courts = await _courtService.GetAllCourtsAsync(onlyActive: true);
+        var dayBookings = await _bookingService.GetBookingsByDateAsync(
+            HomeDashboardViewModel.PickAvailabilityDate(now));
+        var userId = User.GetUserId();
+        var myBookings = userId is null
+            ? null
+            : await _bookingService.GetBookingsByUserAsync(userId.Value);
+
+        return HomeDashboardViewModel.Build(now, courts, dayBookings, myBookings);
     }
 
     // Chuyển đổi dữ liệu Sân từ PostgreSQL sang CourtCardViewModel của giao diện (chỉ lấy sân và cơ sở đã được duyệt và đang hoạt động)

@@ -3,50 +3,81 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#102a2a" />
+    <meta name="theme-color" content="#d9503d" />
     <title>@ViewData["Title"] · Sân Nhà</title>
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/user-theme.css" asp-append-version="true" />
+    <script>document.documentElement.classList.add('js'); if (localStorage.getItem('sanNha_sidebar_mini') === '1') document.documentElement.classList.add('sidebar-mini');</script>
     @await RenderSectionAsync("Styles", required: false)
 </head>
-<body>
     @{
-        var isAccountPage = ViewContext.RouteData.Values["controller"]?.ToString() == "Home"
-            && ViewContext.RouteData.Values["action"]?.ToString() is "Login" or "Register";
-    }
-    <header class="site-header">
-        <div class="shell header-inner">
-            <a class="brand" asp-controller="Home" asp-action="Index" aria-label="Sân Nhà - Trang chủ">
-                <span class="brand-mark" aria-hidden="true">S</span>
-                <span>SÂN NHÀ<span class="brand-period">.</span></span>
+        var currentController = ViewContext.RouteData.Values["controller"]?.ToString();
+        var currentAction = ViewContext.RouteData.Values["action"]?.ToString();
+        var isAccountPage = currentController == "Home" && currentAction is "Login" or "Register";
+        string NavActive(string controller, params string[] actions) =>
+            currentController == controller && actions.Contains(currentAction) ? "is-active" : "";
+    }<body class="user-app @(isAccountPage ? "user-app--plain" : "")">
+    <div class="app-backdrop" aria-hidden="true"><i></i><i></i><i></i></div>
+
+    @if (!isAccountPage)
+    {
+        <header class="app-topbar">
+            <button type="button" class="app-menu-btn" id="appMenuBtn" aria-label="Mở menu" aria-controls="appSidebar" aria-expanded="false">☰</button>
+            <a class="app-brand" asp-controller="Home" asp-action="Index"><span class="app-brand-mark" aria-hidden="true">S</span><span><strong>Sân Nhà</strong></span></a>
+        </header>
+        <div class="app-scrim" id="appScrim"></div>
+
+        <aside class="app-sidebar" id="appSidebar">
+            <button type="button" class="app-collapse" id="appCollapseBtn" aria-label="Thu gọn menu" title="Thu gọn menu">‹</button>
+            <a class="app-brand" asp-controller="Home" asp-action="Index" aria-label="Sân Nhà - Trang chủ">
+                <span class="app-brand-mark" aria-hidden="true">S</span>
+                <span><strong>Sân Nhà</strong><small>Đặt sân thể thao</small></span>
             </a>
-            @if (!isAccountPage)
-            {
-                <nav class="main-nav" aria-label="Điều hướng chính">
-                    @if (User.IsInRole("CourtOwner"))
-                    {
-                        <a asp-controller="Home" asp-action="Index" target="_blank" rel="noopener noreferrer">Về trang chính</a>
-                    }
-                    else
-                    {
-                        <a asp-controller="Home" asp-action="Index">Tìm sân</a>
-                        @if (User.IsInRole("Staff"))
-                        {
-                            <a asp-controller="Booking" asp-action="Index">Quản lý lịch đặt</a>
-                        }
-                        <a asp-controller="Booking" asp-action="My">Lịch đặt của tôi</a>
-                    }
-                </nav>
-            }
-            <div class="header-actions">
+
+            <form class="app-search" asp-controller="Home" asp-action="Index" asp-fragment="court-search" method="get" role="search">
+                <span class="app-search-orb" aria-hidden="true"></span>
+                <input type="search" name="area" id="appSearchInput" placeholder="Tìm theo quận…" aria-label="Tìm sân theo khu vực" />
+                <kbd>Ctrl K</kbd>
+            </form>
+
+            <nav class="app-nav" aria-label="Điều hướng chính">
+                <p class="app-nav-title">Chính</p>
+                @if (User.IsInRole("CourtOwner"))
+                {
+                    <a class="app-link" asp-controller="Owner" asp-action="Index" title="Trang Chủ Sân"><span class="app-icon">📊</span><span class="app-text">Trang Chủ Sân</span></a>
+                }
+                <a class="app-link @NavActive("Home", "Index", "CourtDetails", "Schedule", "Review")" asp-controller="Home" asp-action="Index" title="Tìm sân"><span class="app-icon">🏠</span><span class="app-text">Tìm sân</span></a>
+                @if (User.IsInRole("Staff"))
+                {
+                    <a class="app-link @NavActive("Booking", "Index")" asp-controller="Booking" asp-action="Index" title="Quản lý lịch đặt"><span class="app-icon">🗂️</span><span class="app-text">Quản lý lịch đặt</span></a>
+                }
+                @if (!User.IsInRole("CourtOwner"))
+                {
+                    <a class="app-link @NavActive("Booking", "My", "Details", "Checkout", "Review")" asp-controller="Booking" asp-action="My" title="Lịch đặt của tôi"><span class="app-icon">📅</span><span class="app-text">Lịch đặt của tôi</span></a>
+                }
+
+                <p class="app-nav-title">Tài khoản</p>
                 @if (User.Identity?.IsAuthenticated == true)
                 {
-                    <!-- Notification Bell Dropdown -->
+                    if (!User.IsInRole("CourtOwner"))
+                    {
+                        <a class="app-link @NavActive("Account", "Profile")" asp-controller="Account" asp-action="Profile" title="Hồ sơ cá nhân"><span class="app-icon">👤</span><span class="app-text">Hồ sơ cá nhân</span></a>
+                        <a class="app-link @NavActive("Account", "ChangePassword")" asp-controller="Account" asp-action="ChangePassword" title="Đổi mật khẩu"><span class="app-icon">🔒</span><span class="app-text">Đổi mật khẩu</span></a>
+                    }
+                }
+                else
+                {
+                    <a class="app-link" asp-controller="Home" asp-action="Login" title="Đăng nhập"><span class="app-icon">🔑</span><span class="app-text">Đăng nhập</span></a>
+                    <a class="app-link" asp-controller="Home" asp-action="Register" title="Tạo tài khoản"><span class="app-icon">✨</span><span class="app-text">Tạo tài khoản</span></a>
+                }
+            </nav>
+
+            @if (User.Identity?.IsAuthenticated == true)
+            {
+                <div class="app-sidebar-bottom">
                     <div class="cust-notif-dropdown-wrap">
-                        <button type="button" class="cust-notif-btn" id="custNotifBtn" title="Thông báo" aria-label="Thông báo" aria-haspopup="true" aria-expanded="false">
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
-                                <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-                            </svg>
+                        <button type="button" class="cust-notif-btn app-link" id="custNotifBtn" title="Thông báo" aria-haspopup="true" aria-expanded="false">
+                            <span class="app-icon">🔔</span><span class="app-text">Thông báo</span>
                             <span class="cust-notif-badge" id="custNotifBadge" style="display: none;">0</span>
                         </button>
 
@@ -73,47 +104,19 @@
                         </div>
                     </div>
 
-                    @if (!User.IsInRole("CourtOwner"))
-                    {
-                        <a class="header-login" asp-controller="Account" asp-action="Profile">Hồ sơ cá nhân</a>
-                    }
-                    <span class="header-user">Xin chào, <strong>@User.Identity?.Name</strong></span>
-                    <form class="inline-form" asp-controller="Auth" asp-action="Logout" method="post">
-                        <button class="button button--small button--dark" type="submit">Đăng xuất</button>
-                    </form>
-                }
-                else
-                {
-                    <a class="header-login" asp-controller="Home" asp-action="Login">Đăng nhập</a>
-                    <a class="button button--small button--dark" asp-controller="Home" asp-action="Register">Tạo tài khoản</a>
-                }
-            </div>
-            @if (User.Identity?.IsAuthenticated == true)
-            {
-                if (!User.IsInRole("CourtOwner"))
-                {
-                    <a class="mobile-account" asp-controller="Account" asp-action="Profile">Hồ sơ</a>
-                }
-                if (User.IsInRole("CourtOwner"))
-                {
-                    <a class="mobile-account" asp-controller="Owner" asp-action="Index" aria-label="Trang Chủ Sân">Trang Chủ Sân <span aria-hidden="true">↗</span></a>
-                }
-                else if (User.IsInRole("Staff"))
-                {
-                    <a class="mobile-account" asp-controller="Booking" asp-action="Index" aria-label="Quản lý lịch đặt">Quản lý lịch đặt <span aria-hidden="true">↗</span></a>
-                }
-                else
-                {
-                    <a class="mobile-account" asp-controller="Booking" asp-action="My" aria-label="Lịch đặt của tôi">Lịch đặt của tôi <span aria-hidden="true">↗</span></a>
-                }
+                    <div class="app-user">
+                        <span class="app-avatar" aria-hidden="true">@(User.Identity?.Name is { Length: > 0 } name ? name.Trim().Split(' ')[^1][..1].ToUpperInvariant() : "?")</span>
+                        <span class="app-text"><strong>@User.Identity?.Name</strong><small>Đang trực tuyến</small></span>
+                        <form class="inline-form" asp-controller="Auth" asp-action="Logout" method="post">
+                            <button type="submit" class="app-logout" title="Đăng xuất" aria-label="Đăng xuất">⎋</button>
+                        </form>
+                    </div>
+                </div>
             }
-            else
-            {
-                <a class="mobile-account" asp-controller="Home" asp-action="Login" aria-label="Đăng nhập">Vào tài khoản <span aria-hidden="true">↗</span></a>
-            }
-        </div>
-    </header>
+        </aside>
+    }
 
+    <div class="app-main">
     @{
         var flashSuccess = TempData["SuccessMessage"] as string;
         var flashError = TempData["ErrorMessage"] as string;
@@ -144,15 +147,11 @@
 
     <footer class="site-footer">
         <div class="shell footer-inner">
-            <a class="brand brand--footer" asp-controller="Home" asp-action="Index">
-                <span class="brand-mark" aria-hidden="true">S</span>
-                <span>SÂN NHÀ<span class="brand-period">.</span></span>
-            </a>
-            <p>Tìm sân phù hợp. Hẹn nhau ra sân.</p>
+            <p>Sân Nhà · Tìm sân phù hợp, hẹn nhau ra sân.</p>
             <span class="footer-note">Prototype học phần C# · ASP.NET Core MVC</span>
         </div>
     </footer>
-
+    </div>
     <script src="~/js/site.js" asp-append-version="true"></script>
 
     @if (User.Identity?.IsAuthenticated == true)

@@ -21,6 +21,8 @@ public sealed class CourtCatalogViewModel
     public decimal? MaxPrice { get; init; }
 
     public string SortBy { get; init; } = "default";
+
+    public HomeDashboardViewModel? Dashboard { get; init; }
 }
 
 public sealed class CourtCardViewModel
