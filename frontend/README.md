@@ -11,7 +11,7 @@ CSS của web trong `SportsCourtBooking.Web/wwwroot/css/`:
 |---|---|
 | `site.css` | Nền chung |
 | `user-theme.css` | Giao diện khách hàng (`_Layout.cshtml`) |
-| `schedule.css` | Trang chọn giờ |
+| `booking-flow.css` | Luồng đặt sân: chọn sân, chọn giờ, xem lại |
 | `admin-dark.css` | Khu chủ sân (`_AdminLayout.cshtml`) |
 
 Cách chạy nằm trong [README chính](../README.md).

@@ -1,0 +1,14 @@
+@* Ba bước đặt sân. Model là số thứ tự của bước đang đứng. *@
+@model int
+@{
+    var steps = new[] { "Chọn giờ", "Xem lại", "Thanh toán" };
+}
+<ol class="steps" aria-label="Các bước đặt sân">
+    @for (var i = 0; i < steps.Length; i++)
+    {
+        var number = i + 1;
+        <li class="@(number < Model ? "is-done" : "")" aria-current="@(number == Model ? "step" : null)">
+            <span class="steps-number" aria-hidden="true">@number</span>@steps[i]
+        </li>
+    }
+</ol>

@@ -66,6 +66,10 @@ public sealed class CourtCardViewModel
     public int CourtCount { get; init; } = 1;
 
     public string CourtNamesSummary { get; init; } = string.Empty;
+
+    /// <summary>Giá của một giờ, đã gồm phụ thu nếu là giờ cao điểm.</summary>
+    public decimal PriceAt(int hour)
+        => BookingRules.GetSlotPrice(StartingPrice, hour, PeakStartHour, PeakSurcharge);
 }
 
 public sealed class CourtScheduleViewModel
@@ -86,12 +90,13 @@ public sealed class CourtScheduleViewModel
 
 public sealed class CourtAvailabilityViewModel
 {
-    public int CourtId { get; init; }
-
-    public string CourtName { get; init; } = string.Empty;
+    public CourtCardViewModel Court { get; init; } = new();
 
     public int[] FreeHours { get; init; } = [];
 }
+
+/// <summary>Thanh chọn ngày dùng chung cho trang cơ sở và trang chọn giờ.</summary>
+public sealed record DayPickerViewModel(string Title, string? Hint, string Action, int CourtId, DateOnly PlayDate, int[] SelectedHours);
 
 public sealed class CourtSlotViewModel
 {

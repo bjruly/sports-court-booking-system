@@ -12,11 +12,10 @@
     <div class="shell shell--narrow">
         <div class="page-heading">
             <div>
-                <p class="eyebrow eyebrow--dark">THANH TOÁN</p>
-                <h1>Hoàn tất đặt sân</h1>
+                <h1>Thanh toán</h1>
                 <p class="page-subtitle">Đơn #@Model.Id · @Model.CourtName · @Model.BookingDate.ToString("dd/MM/yyyy")</p>
             </div>
-            <a class="button button--outline" asp-action="Details" asp-route-id="@Model.Id">Quay lại đơn</a>
+            <partial name="_BookingSteps" model="3" />
         </div>
 
         <div class="booking-table-wrap">
@@ -33,7 +32,10 @@
                         <label><input type="radio" name="method" value="@PaymentMethodType.BankTransferDemo" /> Chuyển khoản</label>
                         <label><input type="radio" name="method" value="@PaymentMethodType.CashAtVenue" /> Tiền mặt tại sân</label>
                     </fieldset>
-                    <button class="button button--primary" type="submit">Xác nhận thanh toán</button>
+                    <div class="checkout-actions">
+                        <button class="button button--primary" type="submit">Xác nhận thanh toán</button>
+                        <a class="button button--outline" asp-action="Details" asp-route-id="@Model.Id">Xem đơn</a>
+                    </div>
                 </form>
             </div>
         </div>

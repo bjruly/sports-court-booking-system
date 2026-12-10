@@ -4,118 +4,152 @@
 @{
     ViewData["Title"] = "Xem lại lịch đặt";
     var culture = CultureInfo.GetCultureInfo("vi-VN");
-    var holdMinutes = SportsCourtBooking.Domain.Entities.Booking.PendingExpirationMinutes;
+    var dateValue = Model.PlayDate.ToString("yyyy-MM-dd");
+    var firstHour = Model.Slots[0].StartHour;
+    var lastHour = Model.Slots[^1].StartHour + 1;
+    var isSignedIn = User.Identity?.IsAuthenticated == true;
+    var hasVoucher = !string.IsNullOrWhiteSpace(Model.VoucherCode) || !string.IsNullOrWhiteSpace(Model.VoucherError);
+    string Money(decimal value) => $"{value.ToString("N0", culture)}₫";
     // Quay lại lịch vẫn giữ các giờ đang chọn để khách chỉnh tiếp thay vì chọn lại từ đầu.
     var scheduleUrl = Url.Action("Schedule", "Home", new
     {
         id = Model.Court.Id,
-        date = Model.PlayDate.ToString("yyyy-MM-dd"),
+        date = dateValue,
         selectedHours = Model.Slots.Select(slot => slot.StartHour).ToArray()
     });
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/booking-flow.css" asp-append-version="true" />
 }
 
 <section class="page-section">
     <div class="shell shell--narrow">
         <nav class="breadcrumbs" aria-label="Đường dẫn">
-            <a asp-controller="Home" asp-action="Index">Tìm sân</a>
+            <a asp-controller="Home" asp-action="Index" asp-route-date="@dateValue">Tìm sân</a>
             <span aria-hidden="true">/</span>
-            <a href="@scheduleUrl">Lịch sân</a>
+            <a href="@scheduleUrl">Chọn giờ</a>
             <span aria-hidden="true">/</span>
-            <span>Xem lại</span>
+            <span aria-current="page">Xem lại</span>
         </nav>
 
         <div class="page-heading">
-            <div>
-                <p class="eyebrow eyebrow--dark"><span class="eyebrow-line"></span> BƯỚC CUỐI TRƯỚC KHI ĐẶT</p>
-                <h1>Xem lại lịch đặt</h1>
-                <p class="page-subtitle">Kiểm tra sân, thời gian và tổng tiền trước khi xác nhận.</p>
-            </div>
+            <h1>Xem lại lịch đặt</h1>
+            <partial name="_BookingSteps" model="2" />
         </div>
 
-        <div class="review-layout">
-            <section class="review-card">
-                <div class="review-card-heading">
-                    <span class="review-icon" aria-hidden="true">⌖</span>
-                    <div>
-                        <span class="court-location">@Model.Court.District · @Model.Court.City</span>
-                        <h2>@Model.Court.FacilityName</h2>
-                        <p>@Model.Court.CourtName</p>
-                    </div>
-                </div>
-                <div class="review-meta">
-                    <span class="review-meta-icon" aria-hidden="true">▦</span>
-                    <span>@Model.PlayDate.ToString("dddd, dd/MM/yyyy", culture)<br /><small>@Model.Slots.First().StartHour.ToString("00"):00 – @((Model.Slots.Last().StartHour + 1).ToString("00")):00</small></span>
-                </div>
-                <div class="review-slot-list">
-                    @foreach (var slot in Model.Slots)
+        <div class="sch">
+            <div class="sch-layout">
+                <div class="sch-card review-sheet">
+                    <section aria-labelledby="court-title">
+                        <div class="sch-head">
+                            <div>
+                                <h2 id="court-title">@Model.Court.CourtName</h2>
+                                <p class="sch-hint">@Model.Court.FacilityName</p>
+                                <p class="sch-hint">@Model.PlayDate.ToString("dddd, dd/MM/yyyy", culture)</p>
+                            </div>
+                            <a class="button button--small button--outline" href="@scheduleUrl">Đổi giờ</a>
+                        </div>
+                        <dl class="review-price">
+                            @foreach (var slot in Model.Slots)
+                            {
+                                var isPeak = Model.Court.PeakSurcharge > 0 && slot.StartHour >= Model.Court.PeakStartHour;
+                                <div>
+                                    <dt>@($"{slot.StartHour:00}:00 – {slot.StartHour + 1:00}:00") @if (isPeak) {<span>Giờ cao điểm</span>}</dt>
+                                    <dd>@Money(slot.Price)</dd>
+                                </div>
+                            }
+                            @if (Model.DiscountAmount > 0)
+                            {
+                                <div class="review-discount"><dt>Mã @Model.VoucherCode</dt><dd>−@Money(Model.DiscountAmount)</dd></div>
+                            }
+                        </dl>
+                    </section>
+
+                    <details class="review-voucher" open="@hasVoucher">
+                        <summary>Có mã giảm giá?</summary>
+                        <form asp-controller="Home" asp-action="Review" method="get">
+                            <input type="hidden" name="id" value="@Model.Court.Id" />
+                            <input type="hidden" name="date" value="@dateValue" />
+                            @foreach (var slot in Model.Slots)
+                            {
+                                <input type="hidden" name="selectedHours" value="@slot.StartHour" />
+                            }
+                            <label for="voucherCode">Mã giảm giá</label>
+                            <div class="review-voucher-fields">
+                                <input id="voucherCode" name="voucherCode" value="@Model.VoucherCode" maxlength="30" autocomplete="off" autocapitalize="characters"
+                                       aria-invalid="@(Model.VoucherError is null ? null : "true")" aria-describedby="@(Model.VoucherError is null ? null : "voucherError")" />
+                                <button class="button button--outline" type="submit">Áp dụng</button>
+                            </div>
+                            @if (!string.IsNullOrWhiteSpace(Model.VoucherError))
+                            {
+                                <p class="review-voucher-error" id="voucherError" role="alert">@Model.VoucherError</p>
+                            }
+                        </form>
+                    </details>
+
+                    @if (isSignedIn)
                     {
-                        <div class="review-slot">
-                            <span>@slot.StartHour.ToString("00"):00 – @((slot.StartHour + 1).ToString("00")):00</span>
-                            <strong>@slot.Price.ToString("N0", culture)₫</strong>
+                        <div class="review-note">
+                            <label for="note">Ghi chú cho sân (không bắt buộc)</label>
+                            <textarea id="note" name="note" form="confirmForm" rows="3" maxlength="500" placeholder="Ví dụ: cần thuê thêm vợt"
+                                      data-draft="note:@Model.Court.Id:@dateValue:@firstHour"></textarea>
                         </div>
                     }
-                </div>
-                <a class="text-link" href="@scheduleUrl">← Chỉnh khung giờ</a>
-            </section>
 
-            <aside class="review-summary">
-                <p class="eyebrow"><span class="eyebrow-line"></span> TÓM TẮT CHI PHÍ</p>
-                <div class="summary-line"><span>Tạm tính (@Model.Slots.Count khung giờ)</span><strong>@Model.Subtotal.ToString("N0", culture)₫</strong></div>
-                <form asp-controller="Home" asp-action="Review" method="get" class="voucher-apply-form">
-                    <input type="hidden" name="id" value="@Model.Court.Id" />
-                    <input type="hidden" name="date" value="@Model.PlayDate.ToString("yyyy-MM-dd")" />
-                    @foreach (var slot in Model.Slots)
-                    {
-                        <input type="hidden" name="selectedHours" value="@slot.StartHour" />
-                    }
-                    <label class="note-field" for="voucherCode">Mã voucher</label>
-                    <div class="voucher-apply-fields">
-                        <input id="voucherCode" name="voucherCode" value="@Model.VoucherCode" class="filter-input"
-                               maxlength="30" autocomplete="off" placeholder="Nhập mã giảm giá" />
-                        <button class="button button--outline" type="submit">Áp dụng</button>
+                    <section class="review-policy" aria-labelledby="policy-title">
+                        <h2 id="policy-title">Giữ chỗ và hủy</h2>
+                        <ul>
+                            <partial name="_CancelPolicy" />
+                        </ul>
+                    </section>
+                </div>
+
+                <aside class="sch-summary has-selection" aria-label="Tổng thanh toán">
+                    <div class="sch-score">
+                        <p class="sch-score-time">@($"{firstHour:00}:00 – {lastHour:00}:00")</p>
+                        <p class="sch-score-note">@Model.Slots.Count giờ chơi</p>
+                        <p class="sch-score-where">@Model.Court.CourtName, @Model.PlayDate.ToString("dd/MM", CultureInfo.InvariantCulture)</p>
                     </div>
-                    @if (!string.IsNullOrWhiteSpace(Model.VoucherError))
-                    {
-                        <p class="field-validation-error" role="alert">@Model.VoucherError</p>
-                    }
-                </form>
-                @if (Model.DiscountAmount > 0)
-                {
-                    <div class="summary-line"><span>Giảm giá (@Model.VoucherCode)</span><strong>−@Model.DiscountAmount.ToString("N0", culture)₫</strong></div>
-                }
-                <div class="summary-total"><span>Tổng tiền</span><strong>@Model.TotalPrice.ToString("N0", culture)₫</strong></div>
-                @if (User.Identity?.IsAuthenticated == true)
-                {
-                    <div class="notice notice--info">
-                        <span class="notice-symbol" aria-hidden="true">i</span>
-                        <span>Sau khi bạn xác nhận, giờ chơi được giữ @holdMinutes phút để thanh toán. Quá thời gian này, đơn tự hết hạn.</span>
-                    </div>
-                    <form asp-controller="Home" asp-action="ConfirmBooking" method="post">
-                        <input type="hidden" name="id" value="@Model.Court.Id" />
-                        <input type="hidden" name="date" value="@Model.PlayDate.ToString("yyyy-MM-dd")" />
-                        <input type="hidden" name="voucherCode" value="@Model.VoucherCode" />
-                        @foreach (var slot in Model.Slots)
+                    <dl class="sch-facts">
+                        <div><dt>Sân</dt><dd>@Model.Court.CourtName</dd></div>
+                        <div><dt>Ngày</dt><dd>@Model.PlayDate.ToString("dddd, dd/MM/yyyy", culture)</dd></div>
+                        @if (Model.DiscountAmount > 0)
                         {
-                            <input type="hidden" name="selectedHours" value="@slot.StartHour" />
+                            <div><dt>Giảm giá</dt><dd>−@Money(Model.DiscountAmount)</dd></div>
                         }
-                        <label class="note-field" for="note">Ghi chú (không bắt buộc)</label>
-                        <textarea id="note" name="note" rows="3" maxlength="500" placeholder="Ví dụ: cần thuê thêm vợt"></textarea>
-                        <button class="button button--primary button--full" type="submit">
-                            Xác nhận đặt sân <span aria-hidden="true">→</span>
-                        </button>
-                    </form>
-                }
-                else
-                {
-                    <div class="notice notice--info">
-                        <span class="notice-symbol" aria-hidden="true">i</span>
-                        <span>Giờ chơi chưa được giữ. Sau khi bạn đăng nhập và xác nhận, hệ thống giữ chỗ @holdMinutes phút để thanh toán.</span>
-                    </div>
-                    <a class="button button--primary button--full" asp-controller="Home" asp-action="Login" asp-route-returnUrl="@Model.ReturnUrl">
-                        Đăng nhập để tiếp tục <span aria-hidden="true">→</span>
-                    </a>
-                }
-            </aside>
+                    </dl>
+                    <p class="sch-total"><span>Tổng tiền</span><strong>@Money(Model.TotalPrice)</strong></p>
+                    @if (isSignedIn)
+                    {
+                        <form class="sch-action" id="confirmForm" asp-controller="Home" asp-action="ConfirmBooking" method="post">
+                            <input type="hidden" name="id" value="@Model.Court.Id" />
+                            <input type="hidden" name="date" value="@dateValue" />
+                            @* Mã sai chỉ báo lỗi ở ô nhập, không gửi kèm để khách vẫn đặt được với giá gốc. *@
+                            <input type="hidden" name="voucherCode" value="@(Model.VoucherError is null ? Model.VoucherCode : null)" />
+                            @foreach (var slot in Model.Slots)
+                            {
+                                <input type="hidden" name="selectedHours" value="@slot.StartHour" />
+                            }
+                            <button class="button button--primary sch-continue" type="submit">
+                                <span>Xác nhận<span class="sch-continue-more"> đặt sân</span></span> <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+                            </button>
+                        </form>
+                    }
+                    else
+                    {
+                        <div class="sch-action">
+                            <a class="button button--primary sch-continue" asp-controller="Home" asp-action="Login" asp-route-returnUrl="@Model.ReturnUrl">
+                                <span>Đăng nhập<span class="sch-continue-more"> để tiếp tục</span></span> <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+                            </a>
+                        </div>
+                    }
+                </aside>
+            </div>
         </div>
     </div>
 </section>
+
+@section Scripts {
+    <script src="~/js/booking-flow.js" asp-append-version="true"></script>
+}

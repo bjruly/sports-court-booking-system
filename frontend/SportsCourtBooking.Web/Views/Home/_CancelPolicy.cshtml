@@ -1,0 +1,4 @@
+@* Quy định giữ chỗ và hủy, khớp với BookingService.CancelOwnBookingAsync và PaymentService.RequestRefundAsync. *@
+<li>Sau khi bạn xác nhận, giờ chơi được giữ @SportsCourtBooking.Domain.Entities.Booking.PendingExpirationMinutes phút để thanh toán. Quá thời gian này, đơn tự hết hạn.</li>
+<li>Đơn chưa thanh toán: bạn tự hủy được trước giờ chơi.</li>
+<li>Đơn đã thanh toán: bạn gửi yêu cầu hoàn tiền trước giờ chơi. Đơn được hủy ngay, chủ sân xử lý phần hoàn tiền.</li>

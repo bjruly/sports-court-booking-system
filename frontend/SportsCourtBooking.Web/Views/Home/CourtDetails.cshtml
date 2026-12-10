@@ -1,159 +1,116 @@
 @using System.Globalization
 @using SportsCourtBooking.Application.Rules
-@using SportsCourtBooking.Domain.Enums
 @model CourtDetailsViewModel
 
 @{
-    ViewData["Title"] = $"Danh sách sân tại {Model.Court.Location}";
+    ViewData["Title"] = Model.Court.FacilityName;
     var culture = CultureInfo.GetCultureInfo("vi-VN");
-    var activeCourtsCount = Model.AvailableCourts.Count;
-    var (openingHour, closingHour) = BookingRules.GetBookableHours(
-        Model.Court.FacilityOpenTime, Model.Court.FacilityCloseTime);
+    var dateValue = Model.PlayDate.ToString("yyyy-MM-dd");
+    var hours = Model.SelectedHours;
+    var hoursLabel = hours.Length > 0 ? $"{hours[0]:00}:00 – {hours[^1] + 1:00}:00" : null;
+    // Phụ thu đặt theo từng sân: chỉ ghi con số cụ thể khi mọi sân giống nhau.
+    var samePeak = Model.Courts.Select(item => (item.Court.PeakStartHour, item.Court.PeakSurcharge)).Distinct().Count() == 1;
+    string Money(decimal value) => $"{value.ToString("N0", culture)}₫";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/booking-flow.css" asp-append-version="true" />
 }
 
 <section class="page-section">
     <div class="shell">
-
         <nav class="breadcrumbs" aria-label="Đường dẫn">
-            <a asp-controller="Home"
-               asp-action="Index"
-               asp-route-date="@Model.PlayDate.ToString("yyyy-MM-dd")">
-                Tìm sân
-            </a>
-
+            <a asp-controller="Home" asp-action="Index" asp-route-date="@dateValue">Tìm sân</a>
             <span aria-hidden="true">/</span>
-            <span>@Model.Court.CourtTypeName - @Model.Court.District</span>
+            <span aria-current="page">@Model.Court.FacilityName</span>
         </nav>
 
-        <div class="page-heading page-heading--court-selection">
+        <div class="page-heading">
             <div>
-                <p class="eyebrow eyebrow--dark">
-                    <span class="eyebrow-line"></span> @Model.Court.CourtTypeName.ToUpperInvariant() · @Model.Court.District.ToUpperInvariant()
-                </p>
-
-                <h1>@(!string.IsNullOrWhiteSpace(Model.Court.FacilityName) ? Model.Court.FacilityName : $"Cơ sở {Model.Court.Location}")</h1>
-
-                <p class="page-subtitle">
-                    Mở cửa @($"{openingHour:00}:00")–@($"{closingHour:00}:00") · Hiện có <strong>@activeCourtsCount sân sẵn sàng đón khách</strong>
-                </p>
+                <h1>@Model.Court.FacilityName</h1>
+                <p class="page-subtitle">@Model.Court.Sport <span>·</span> @Model.Court.District, @Model.Court.City <span>·</span> Mở cửa @Model.Court.OpeningHours</p>
             </div>
-
-            <form class="date-picker-bar" asp-controller="Home" asp-action="CourtDetails" method="get">
-                <input type="hidden" name="id" value="@Model.Court.Id" />
-                @foreach (var hour in Model.SelectedHours)
-                {
-                    <input type="hidden" name="selectedHours" value="@hour" />
-                }
-                <label for="playDateInput"><strong>Ngày chơi:</strong></label>
-                <input id="playDateInput" type="date" name="date" value="@Model.PlayDate.ToString("yyyy-MM-dd")" onchange="this.form.submit()" />
-                <button type="submit" class="button button--small button--dark">Xem ngày</button>
-            </form>
         </div>
 
-        <div class="court-choice-section">
-            <div class="section-subheading">
-                <h2>CHỌN SÂN ĐẶT LỊCH</h2>
-                <p>Bấm vào sân bạn muốn để xem khung giờ còn trống và tiến hành đặt chỗ:</p>
-            </div>
+        <div class="sch">
+            <div class="sch-layout">
+                <section class="sch-card" aria-labelledby="picker-title">
+                    <partial name="_DayPicker" model="@(new DayPickerViewModel("Chọn sân", hoursLabel is null ? null : $"Đang tìm giờ {hoursLabel}", "CourtDetails", Model.Court.Id, Model.PlayDate, hours))" />
 
-            <div class="court-choice-grid">
-                @for (int i = 0; i < Model.AvailableCourts.Count; i++)
-                {
-                    var c = Model.AvailableCourts[i];
-                    var courtNumber = i + 1;
-                    <article class="court-choice-card">
-                        <div class="choice-top">
-                            <span class="choice-tag">SÂN @courtNumber</span>
-                            <span class="choice-status">🟢 Đang hoạt động</span>
-                        </div>
-                        <h3 class="choice-title">@c.Name</h3>
-                        <p class="choice-desc">
-                            @(string.IsNullOrWhiteSpace(c.Description)
-                                ? "Mặt sân đạt chuẩn thi đấu, không gian thoáng đãng, hệ thống chiếu sáng tốt."
-                                : c.Description)
-                        </p>
-                        <div class="choice-pricing-box">
-                            <div>
-                                <span class="pricing-label">Giá thuê mỗi giờ</span>
-                                <strong class="pricing-val">@c.PricePerHour.ToString("N0", culture)₫<small> / giờ</small></strong>
-                            </div>
-                            @if (c.PeakSurcharge > 0)
-                            {
-                                <span class="choice-peak-tag">⚡ Giờ cao điểm từ @($"{c.PeakStartHour:00}:00")</span>
-                            }
-                        </div>
-                        <a class="button button--primary button--full choice-btn"
-                           href="@Url.Action("Schedule", "Home", new { id = c.Id, date = Model.PlayDate.ToString("yyyy-MM-dd"), selectedHours = Model.SelectedHours })">
-                            Đặt Sân @courtNumber ngay <span aria-hidden="true">→</span>
+                    <ul class="court-rows">
+                        @foreach (var item in Model.Courts)
+                        {
+                            var court = item.Court;
+                            var isFull = item.FreeHours.Length == 0;
+                            var isMatch = hours.Length > 0 && hours.All(hour => item.FreeHours.Contains(hour));
+                            var status = isFull ? "Hết giờ trống"
+                                : hours.Length == 0 ? $"Còn {item.FreeHours.Length} giờ trống"
+                                : isMatch ? $"Trống {hoursLabel}" : $"Kín {hoursLabel}, còn {item.FreeHours.Length} giờ khác";
+                            <li class="court-row">
+                                <div class="court-row-info">
+                                    <h3>@court.CourtName</h3>
+                                    <p>@court.Description</p>
+                                </div>
+                                <div class="court-row-hours">
+                                    <partial name="_HourAxis" />
+                                    <partial name="_HourStrip" model="item" />
+                                    <p class="court-row-status @(isMatch ? "is-match" : isFull || hours.Length > 0 ? "is-taken" : "")">@status</p>
+                                </div>
+                                <div class="court-row-book">
+                                    <p class="court-row-price">
+                                        <strong>@Money(court.StartingPrice)</strong>/giờ
+                                        @if (court.PeakSurcharge > 0)
+                                        {
+                                            <span>Từ @($"{court.PeakStartHour:00}:00"): @Money(court.PriceAt(court.PeakStartHour))</span>
+                                        }
+                                    </p>
+                                    <a class="button button--primary" aria-label="Chọn giờ, @court.CourtName"
+                                       href="@Url.Action("Schedule", "Home", new { id = court.Id, date = dateValue, selectedHours = hours })">
+                                        Chọn giờ <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+                                    </a>
+                                </div>
+                            </li>
+                        }
+                    </ul>
+
+                    <div class="sch-legend" role="group" aria-label="Chú giải">
+                        <span><i class="swatch"></i>Còn trống</span>
+                        @if (Model.Courts.Any(item => item.Court.PeakSurcharge > 0))
+                        {
+                            <span><i class="swatch swatch--peak"></i>Còn trống, giờ cao điểm</span>
+                        }
+                        <span><i class="swatch swatch--busy"></i>Không đặt được</span>
+                    </div>
+                </section>
+
+                <aside class="sch-card facility-info" aria-labelledby="facility-title">
+                    <h2 id="facility-title">Thông tin cơ sở</h2>
+                    <address>
+                        @Model.Address
+                        <a href="https://www.google.com/maps/search/?api=1&query=@Uri.EscapeDataString($"{Model.Court.FacilityName}, {Model.Address}")" target="_blank" rel="noopener noreferrer">
+                            <svg class="icon" aria-hidden="true"><use href="#i-pin"></use></svg>Xem bản đồ<span class="sr-only"> (mở tab mới)</span>
                         </a>
-                    </article>
-                }
+                    </address>
+                    <h3>Quy định đặt sân</h3>
+                    <ul>
+                        <li>Mỗi lượt đặt tối đa @BookingRules.MaxSlotsPerBooking giờ liền nhau trên cùng một sân.</li>
+                        @if (samePeak && Model.Court.PeakSurcharge > 0)
+                        {
+                            <li>Từ @($"{Model.Court.PeakStartHour:00}:00") là giờ cao điểm, cộng @Money(Model.Court.PeakSurcharge) mỗi giờ.</li>
+                        }
+                        else if (!samePeak)
+                        {
+                            <li>Giờ cao điểm và mức phụ thu khác nhau theo từng sân, xem giá ở danh sách sân.</li>
+                        }
+                        <partial name="_CancelPolicy" />
+                        <li>Nên đến trước 10–15 phút để nhận sân.</li>
+                    </ul>
+                </aside>
             </div>
         </div>
-
-        <div class="court-details-layout" style="margin-top: 40px;">
-            <div class="court-details-main">
-                <article class="court-details-card" style="margin-top: 0;">
-                    <h2>Thông tin cơ sở</h2>
-
-                    <dl class="court-details-info">
-                        <dt>Môn thể thao</dt>
-                        <dd>@Model.Court.CourtTypeName</dd>
-
-                        <dt>Địa chỉ</dt>
-                        <dd>@Model.Court.Location</dd>
-
-                        <dt>Khu vực</dt>
-                        <dd>@Model.Court.District, TP. Hồ Chí Minh</dd>
-
-                        <dt>Giờ hoạt động</dt>
-                        <dd>
-                            @($"{openingHour:00}:00")
-                            –
-                            @($"{closingHour:00}:00")
-                        </dd>
-
-                        <dt>Số lượng sân</dt>
-                        <dd>@Model.AvailableCourts.Count sân đạt chuẩn</dd>
-                    </dl>
-
-                    <h2>Chính sách & Quy định</h2>
-                    <p class="court-details-description">
-                        • Quý khách vui lòng có mặt trước giờ đặt 10–15 phút để làm thủ tục nhận sân.<br />
-                        • Khung giờ cao điểm bắt đầu từ 17:00, hệ thống tự động áp dụng phụ thu theo bảng giá niêm yết.<br />
-                        • Mỗi lượt đặt được chọn tối đa 4 giờ liên tiếp trên cùng một sân.
-                    </p>
-                </article>
-            </div>
-
-            <aside class="booking-summary court-details-summary">
-                <div class="summary-label">
-                    HỖ TRỢ & ĐẶT SÂN
-                </div>
-
-                <h2>Đặt sân nhanh chóng,<br />tiện lợi.</h2>
-
-                <div class="summary-divider"></div>
-
-                <div class="summary-line">
-                    <span>Ngày đang chọn</span>
-                    <strong>
-                        @Model.PlayDate.ToString("dd/MM/yyyy")
-                    </strong>
-                </div>
-
-                <div class="summary-line">
-                    <span>Số lượng sân</span>
-                    <strong>
-                        @Model.AvailableCourts.Count sân
-                    </strong>
-                </div>
-
-                <p class="summary-caption">
-                    Chọn một trong các sân ở danh sách trên để mở bảng giờ trống và giữ chỗ ngay cho trận đấu của bạn.
-                </p>
-            </aside>
-        </div>
-
     </div>
 </section>
+
+@section Scripts {
+    <script src="~/js/booking-flow.js" asp-append-version="true"></script>
+}

@@ -1,14 +1,15 @@
-using SportsCourtBooking.Application.DTOs;
-
 namespace SportsCourtBooking.Web.Models;
 
-public class CourtDetailsViewModel
+public sealed class CourtDetailsViewModel
 {
-    public CourtDto Court { get; set; } = new();
+    public CourtCardViewModel Court { get; init; } = new();
 
-    public DateOnly PlayDate { get; set; }
+    public string Address { get; init; } = string.Empty;
 
-    public IReadOnlyList<CourtDto> AvailableCourts { get; set; } = Array.Empty<CourtDto>();
+    public DateOnly PlayDate { get; init; }
 
-    public int[] SelectedHours { get; set; } = [];
+    /// <summary>Các sân đang hoạt động của cơ sở kèm giờ còn trống trong ngày.</summary>
+    public IReadOnlyList<CourtAvailabilityViewModel> Courts { get; init; } = [];
+
+    public int[] SelectedHours { get; init; } = [];
 }

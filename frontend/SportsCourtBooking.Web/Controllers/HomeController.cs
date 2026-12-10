@@ -196,22 +196,9 @@ public class HomeController : Controller
 
     public async Task<IActionResult> Schedule(int id, DateOnly? date, int[]? selectedHours)
     {
-        var now = VietnamClock.Now;
-        var today = DateOnly.FromDateTime(now);
-        if (date < today)
+        if (RedirectFromPastDate(nameof(Schedule), id, date, selectedHours) is { } redirect)
         {
-            // Ngày đã qua không còn giờ nào để đặt: chuyển sang ngày gần nhất còn nhận đặt.
-            var nearestDate = BookingRules.IsSlotInPast(today, BookingRules.ClosingHour - 1, now)
-                ? today.AddDays(1)
-                : today;
-            TempData["ErrorMessage"] =
-                $"Ngày {date:dd/MM/yyyy} đã qua. Đang hiển thị lịch ngày {nearestDate:dd/MM/yyyy}.";
-            return RedirectToAction(nameof(Schedule), new
-            {
-                id,
-                date = nearestDate.ToString("yyyy-MM-dd"),
-                selectedHours
-            });
+            return redirect;
         }
 
         var allCourts = await LoadCourtCardsFromDbAsync(homeCatalogOnly: false);
@@ -222,7 +209,7 @@ public class HomeController : Controller
             return RedirectToAction(nameof(Index));
         }
 
-        var playDate = date ?? today.AddDays(1);
+        var playDate = date ?? VietnamClock.Today.AddDays(1);
         var dateError = date is null && Request.Query.ContainsKey("date")
             ? $"Ngày chơi không hợp lệ. Đang hiển thị lịch ngày {playDate:dd/MM/yyyy}."
             : null;
@@ -233,83 +220,84 @@ public class HomeController : Controller
         return View(schedule);
     }
 
+    // Ngày đã qua không còn giờ nào để đặt: chuyển sang ngày gần nhất còn nhận đặt và báo cho khách.
+    private RedirectToActionResult? RedirectFromPastDate(string action, int id, DateOnly? date, int[]? selectedHours)
+    {
+        var now = VietnamClock.Now;
+        var today = DateOnly.FromDateTime(now);
+        if (date is null || date >= today)
+        {
+            return null;
+        }
+
+        var nearestDate = BookingRules.IsSlotInPast(today, BookingRules.ClosingHour - 1, now)
+            ? today.AddDays(1)
+            : today;
+        TempData["ErrorMessage"] =
+            $"Ngày {date:dd/MM/yyyy} đã qua. Đang hiển thị lịch ngày {nearestDate:dd/MM/yyyy}.";
+        return RedirectToAction(action, new
+        {
+            id,
+            date = nearestDate.ToString("yyyy-MM-dd"),
+            selectedHours
+        });
+    }
+
     [HttpGet]
     public async Task<IActionResult> CourtDetails(
         int id,
         DateOnly? date,
         int[]? selectedHours)
     {
-        if (!ModelState.IsValid)
+        if (RedirectFromPastDate(nameof(CourtDetails), id, date, selectedHours) is { } redirect)
         {
-            return BadRequest("Thông tin sân hoặc ngày chơi không hợp lệ.");
+            return redirect;
         }
 
-        var court = await _courtService.GetCourtByIdAsync(id);
-
-        if (court is null)
+        var dbCourt = await _courtService.GetCourtByIdAsync(id);
+        if (dbCourt is null)
         {
             return NotFound();
         }
 
-        if (string.IsNullOrWhiteSpace(court.Location) || court.Location.StartsWith("Khu", StringComparison.OrdinalIgnoreCase))
+        var allCourts = await LoadCourtCardsFromDbAsync(homeCatalogOnly: false);
+        var court = allCourts.SingleOrDefault(item => item.Id == id);
+        if (court is null)
         {
-            var district = string.IsNullOrWhiteSpace(court.District) ? "TP. Hồ Chí Minh" : court.District;
-            court.Location = $"{district}, TP. Hồ Chí Minh";
-        }
-
-        // Lấy danh sách sân đang hoạt động của cơ sở (chỉ lấy sân Active, ẩn hoàn toàn các sân bảo trì hoặc ngừng hoạt động)
-        var allActiveCourts = await _courtService.GetAllCourtsAsync(onlyActive: true);
-        List<CourtDto> siblingCourts;
-        if (court.FacilityId.HasValue)
-        {
-            siblingCourts = allActiveCourts
-                .Where(c => c.FacilityId == court.FacilityId.Value)
-                .OrderBy(c => c.Id)
-                .ToList();
-        }
-        else
-        {
-            siblingCourts = allActiveCourts
-                .Where(c => !c.FacilityId.HasValue && c.CourtTypeId == court.CourtTypeId && c.District == court.District)
-                .OrderBy(c => c.Id)
-                .ToList();
-        }
-
-        // Nếu sân hiện tại đang bảo trì hoặc ngừng hoạt động:
-        if (court.Status != CourtStatus.Active)
-        {
-            // Nếu cơ sở còn sân khác đang hoạt động, chuyển sang sân hoạt động đầu tiên
-            var activeSibling = siblingCourts.FirstOrDefault();
-            if (activeSibling != null)
+            // Sân đang bảo trì hoặc ngừng hoạt động: mở sân khác của cùng cơ sở nếu còn.
+            var sibling = allCourts.FirstOrDefault(item =>
+                dbCourt.FacilityId.HasValue && item.FacilityId == dbCourt.FacilityId);
+            if (sibling is null)
             {
-                TempData["InfoMessage"] = $"Sân '{court.Name}' hiện đang bảo trì hoặc tạm ngưng hoạt động. Hệ thống đã tự động chuyển sang sân đang hoạt động cùng cơ sở.";
-                return RedirectToAction(nameof(CourtDetails), new
-                {
-                    id = activeSibling.Id,
-                    date = date?.ToString("yyyy-MM-dd"),
-                    selectedHours
-                });
+                TempData["ErrorMessage"] = "Cơ sở này đang tạm ngưng hoặc bảo trì. Vui lòng chọn cơ sở khác.";
+                return RedirectToAction(nameof(Index));
             }
 
-            // Nếu toàn bộ sân của cơ sở đều bảo trì / tạm ngưng, quay về trang chủ
-            TempData["ErrorMessage"] = "Toàn bộ sân tại cơ sở này hiện đang tạm ngưng hoặc bảo trì. Quý khách vui lòng chọn cơ sở khác.";
-            return RedirectToAction(nameof(Index));
+            TempData["ErrorMessage"] = $"{dbCourt.Name} đang bảo trì hoặc tạm ngưng. Đây là các sân khác của cơ sở.";
+            return RedirectToAction(nameof(CourtDetails), new
+            {
+                id = sibling.Id,
+                date = date?.ToString("yyyy-MM-dd"),
+                selectedHours
+            });
         }
 
-        if (siblingCourts.Count == 0)
-        {
-            siblingCourts = new List<CourtDto> { court };
-        }
-
-        var viewModel = new CourtDetailsViewModel
+        var playDate = date ?? VietnamClock.Today.AddDays(1);
+        return View(new CourtDetailsViewModel
         {
             Court = court,
-            PlayDate = date ?? VietnamClock.Today.AddDays(1),
-            AvailableCourts = siblingCourts,
-            SelectedHours = selectedHours ?? []
-        };
-
-        return View(viewModel);
+            Address = string.IsNullOrWhiteSpace(dbCourt.Location)
+                || dbCourt.Location.StartsWith("Khu", StringComparison.OrdinalIgnoreCase)
+                    ? $"{court.District}, {court.City}"
+                    : dbCourt.Location,
+            PlayDate = playDate,
+            Courts = GetAvailability(
+                FindSiblingCourts(allCourts, court),
+                await _bookingService.GetBookingsByDateAsync(playDate),
+                playDate,
+                VietnamClock.Now),
+            SelectedHours = BookingRules.TryNormalizeHours(selectedHours, out var hours, out _) ? hours : []
+        });
     }
 
     public async Task<IActionResult> Review(
@@ -592,6 +580,29 @@ public class HomeController : Controller
             .OrderBy(item => item.Id)
             .ToArray();
 
+    // Giờ này đã nằm trong đơn đặt nào của sân trong database chưa?
+    private static bool IsBooked(IEnumerable<BookingDto> dayBookings, int courtId, int hour)
+        => dayBookings.Any(booking =>
+            booking.CourtId == courtId
+            && new TimeOnly(hour, 0) < booking.EndTime
+            && new TimeOnly(hour + 1, 0) > booking.StartTime);
+
+    private static IReadOnlyList<CourtAvailabilityViewModel> GetAvailability(
+        IEnumerable<CourtCardViewModel> courts,
+        IReadOnlyCollection<BookingDto> dayBookings,
+        DateOnly playDate,
+        DateTime now)
+        => courts
+            .Select(court => new CourtAvailabilityViewModel
+            {
+                Court = court,
+                FreeHours = Enumerable.Range(court.OpeningHour, court.ClosingHour - court.OpeningHour)
+                    .Where(hour => !BookingRules.IsSlotInPast(playDate, hour, now)
+                        && !IsBooked(dayBookings, court.Id, hour))
+                    .ToArray()
+            })
+            .ToArray();
+
     // Kiểm tra lịch đặt sân thật từ bảng Bookings cho từng khung giờ (06:00 -> 22:00).
     // Khung giờ đã trôi qua (theo giờ Việt Nam) cũng không cho chọn.
     private async Task<CourtScheduleViewModel> CreateScheduleFromDbAsync(
@@ -604,28 +615,18 @@ public class HomeController : Controller
         var dayBookings = await _bookingService.GetBookingsByDateAsync(playDate);
         var now = VietnamClock.Now;
 
-        // Giờ này đã nằm trong đơn đặt nào của sân trong database chưa?
-        bool IsBooked(int courtId, int hour) => dayBookings.Any(booking =>
-            booking.CourtId == courtId
-            && new TimeOnly(hour, 0) < booking.EndTime
-            && new TimeOnly(hour + 1, 0) > booking.StartTime);
-
-        // Các sân để so sánh cùng cơ sở nên cùng giờ mở cửa.
-        bool IsClosed(int hour) => hour < court.OpeningHour || hour >= court.ClosingHour;
-
         var slots = Enumerable.Range(BookingRules.OpeningHour, BookingRules.ClosingHour - BookingRules.OpeningHour)
             .Select(hour =>
             {
-                var isClosed = IsClosed(hour);
-                var isBookedInDb = IsBooked(court.Id, hour);
+                var isClosed = hour < court.OpeningHour || hour >= court.ClosingHour;
+                var isBookedInDb = IsBooked(dayBookings, court.Id, hour);
                 var isPast = BookingRules.IsSlotInPast(playDate, hour, now);
 
                 return new CourtSlotViewModel
                 {
                     StartHour = hour,
                     // Cùng công thức giá với BookingService nên giá hiển thị luôn khớp giá lưu trong database
-                    Price = BookingRules.GetSlotPrice(
-                        court.StartingPrice, hour, court.PeakStartHour, court.PeakSurcharge),
+                    Price = court.PriceAt(hour),
                     IsAvailable = !isClosed && !isBookedInDb && !isPast,
                     IsClosed = isClosed,
                     IsPast = isPast && !isBookedInDb,
@@ -646,18 +647,7 @@ public class HomeController : Controller
             Court = court,
             PlayDate = playDate,
             Slots = slots,
-            Courts = siblingCourts
-                .Select(item => new CourtAvailabilityViewModel
-                {
-                    CourtId = item.Id,
-                    CourtName = item.CourtName,
-                    FreeHours = slots
-                        .Select(slot => slot.StartHour)
-                        .Where(hour => !IsClosed(hour)
-                            && !BookingRules.IsSlotInPast(playDate, hour, now) && !IsBooked(item.Id, hour))
-                        .ToArray()
-                })
-                .ToArray(),
+            Courts = GetAvailability(siblingCourts, dayBookings, playDate, now),
             SelectedHours = restored.Hours,
             ErrorMessage = string.Join(" ", messages)
         };

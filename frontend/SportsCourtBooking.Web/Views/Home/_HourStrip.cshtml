@@ -1,0 +1,10 @@
+@* Dải giờ trong ngày: mỗi ô là một giờ, thẳng cột giữa các sân. *@
+@using SportsCourtBooking.Application.Rules
+@model CourtAvailabilityViewModel
+<span class="hour-strip" aria-hidden="true">
+    @for (var hour = BookingRules.OpeningHour; hour < BookingRules.ClosingHour; hour++)
+    {
+        var isPeak = Model.Court.PeakSurcharge > 0 && hour >= Model.Court.PeakStartHour;
+        <i class="@(Model.FreeHours.Contains(hour) ? "is-free" : "") @(isPeak ? "is-peak" : "")" data-hour="@hour"></i>
+    }
+</span>
