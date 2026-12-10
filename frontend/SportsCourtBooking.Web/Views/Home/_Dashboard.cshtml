@@ -31,35 +31,35 @@
 
     var orbit = new (string Icon, string? Sport)[]
     {
-        ("🏸", "Cầu lông"), ("⚽", "Bóng đá"), ("🏓", "Pickleball"),
-        ("🏆", null), ("🎾", "Tennis"), ("📍", null)
+        ("badminton", "Cầu lông"), ("football", "Bóng đá"), ("pickleball", "Pickleball"),
+        ("trophy", null), ("tennis", "Tennis"), ("pin", null)
     };
 
     var stats = Model.IsSignedIn
         ? new[]
         {
-            (Icon: "📅", Value: (decimal)Model.UpcomingCount, Suffix: "", Label: "Lịch sắp tới",
+            (Icon: "calendar", Value: (decimal)Model.UpcomingCount, Suffix: "", Label: "Lịch sắp tới",
              Note: Model.PendingCount > 0 ? $"{Model.PendingCount} đơn đang chờ xác nhận" : "Trong thời gian tới",
              Badge: "7 ngày", Series: Model.UpcomingPerDay),
-            (Icon: "⏱️", Value: (decimal)Model.PlayedHours, Suffix: "", Label: "Giờ đã chơi",
+            (Icon: "clock", Value: (decimal)Model.PlayedHours, Suffix: "", Label: "Giờ đã chơi",
              Note: "Từ các đơn đã xác nhận",
              Badge: "8 tuần", Series: Model.HoursPerWeek),
-            (Icon: "💳", Value: Model.MonthValue, Suffix: "₫", Label: "Đặt sân tháng này",
+            (Icon: "card", Value: Model.MonthValue, Suffix: "₫", Label: "Đặt sân tháng này",
              Note: "Đơn đã xác nhận, hoàn thành",
              Badge: $"T{Model.Today.Month}", Series: Model.ValuePerWeek),
-            (Icon: "🏟️", Value: (decimal)Model.CourtCount, Suffix: "", Label: "Sân đang mở",
+            (Icon: "court", Value: (decimal)Model.CourtCount, Suffix: "", Label: "Sân đang mở",
              Note: $"Giá từ {Model.LowestPrice.ToString("N0", culture)}₫/giờ",
              Badge: $"{Model.FacilityCount} cơ sở", Series: Model.PriceSpread)
         }
         : new[]
         {
-            (Icon: "📍", Value: (decimal)Model.FacilityCount, Suffix: "", Label: "Cơ sở thể thao",
+            (Icon: "pin", Value: (decimal)Model.FacilityCount, Suffix: "", Label: "Cơ sở thể thao",
              Note: "Đã được duyệt", Badge: "TP.HCM", Series: (IReadOnlyList<decimal>)[]),
-            (Icon: "🏟️", Value: (decimal)Model.CourtCount, Suffix: "", Label: "Sân đang mở",
+            (Icon: "court", Value: (decimal)Model.CourtCount, Suffix: "", Label: "Sân đang mở",
              Note: "Sẵn sàng nhận đặt", Badge: "Online", Series: (IReadOnlyList<decimal>)[]),
-            (Icon: "💳", Value: Model.LowestPrice, Suffix: "₫", Label: "Giá thấp nhất",
-             Note: "Mỗi giờ chơi", Badge: "/giờ", Series: Model.PriceSpread),
-            (Icon: "⏱️", Value: (decimal)Model.FreeSlots, Suffix: "", Label: $"Giờ trống {dayWord}",
+            (Icon: "card", Value: Model.LowestPrice, Suffix: "₫", Label: "Giá thấp nhất",
+             Note: "Chưa gồm phụ thu cao điểm", Badge: "Mỗi giờ", Series: Model.PriceSpread),
+            (Icon: "clock", Value: (decimal)Model.FreeSlots, Suffix: "", Label: $"Giờ trống {dayWord}",
              Note: "Cộng trên tất cả sân", Badge: Model.AvailabilityDate.ToString("dd/MM"), Series: (IReadOnlyList<decimal>)[])
         };
 }
@@ -85,14 +85,14 @@
                 <div><dt data-count="@(Model.IsSignedIn ? Model.UpcomingCount : Model.FacilityCount)">@(Model.IsSignedIn ? Model.UpcomingCount : Model.FacilityCount)</dt><dd>@(Model.IsSignedIn ? "lịch sắp tới" : "cơ sở")</dd></div>
             </dl>
             <div class="dash-hero-actions">
-                <a class="pill-btn pill-btn--light" href="#court-search">Đặt sân ngay <span aria-hidden="true">↗</span></a>
+                <a class="pill-btn pill-btn--light" href="#court-search">Đặt sân ngay <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></a>
                 @if (Model.IsSignedIn)
                 {
                     <a class="pill-btn pill-btn--ghost" asp-controller="Booking" asp-action="My">Lịch của tôi</a>
                 }
                 else
                 {
-                    <a class="pill-btn pill-btn--ghost" asp-controller="Home" asp-action="Register">+ Tạo tài khoản</a>
+                    <a class="pill-btn pill-btn--ghost" asp-controller="Home" asp-action="Register"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>Tạo tài khoản</a>
                 }
             </div>
         </div>
@@ -111,11 +111,11 @@
             {
                 if (orbit[i].Sport is { } sport)
                 {
-                    <a class="orbit orbit--@i" asp-controller="Home" asp-action="Index" asp-route-sport="@sport" asp-fragment="court-search" title="Tìm sân @sport" aria-label="Tìm sân @sport"><span>@orbit[i].Icon</span></a>
+                    <a class="orbit orbit--@i" asp-controller="Home" asp-action="Index" asp-route-sport="@sport" asp-fragment="court-search" title="Tìm sân @sport" aria-label="Tìm sân @sport"><span><svg class="icon" aria-hidden="true"><use href="#i-@orbit[i].Icon"></use></svg></span></a>
                 }
                 else
                 {
-                    <span class="orbit orbit--@i" aria-hidden="true"><span>@orbit[i].Icon</span></span>
+                    <span class="orbit orbit--@i" aria-hidden="true"><span><svg class="icon" aria-hidden="true"><use href="#i-@orbit[i].Icon"></use></svg></span></span>
                 }
             }
         </div>
@@ -166,16 +166,16 @@
             @if (Model.Agenda.Count == 0)
             {
                 <div class="agenda-empty">
-                    <span aria-hidden="true">🗓️</span>
+                    <svg class="icon" aria-hidden="true"><use href="#i-calendar"></use></svg>
                     @if (Model.IsSignedIn)
                     {
                         <p>Bạn chưa có lịch sắp tới.</p>
-                        <a href="#court-search">Chọn sân ngay →</a>
+                        <a href="#court-search">Chọn sân ngay</a>
                     }
                     else
                     {
                         <p>Đăng nhập để xem lịch của bạn.</p>
-                        <a asp-controller="Home" asp-action="Login">Đăng nhập →</a>
+                        <a asp-controller="Home" asp-action="Login">Đăng nhập</a>
                     }
                 </div>
             }
@@ -188,7 +188,7 @@
             var stat = stats[i];
             <article class="stat-card glass reveal @(i == 2 ? "stat-card--accent" : "")">
                 <header>
-                    <span class="stat-icon" aria-hidden="true">@stat.Icon</span>
+                    <span class="stat-icon" aria-hidden="true"><svg class="icon"><use href="#i-@stat.Icon"></use></svg></span>
                     <span class="stat-badge">@stat.Badge</span>
                 </header>
                 <strong class="stat-value @(stat.Value >= 1_000_000 ? "stat-value--long" : "")"><span data-count="@stat.Value.ToString("0", CultureInfo.InvariantCulture)">@stat.Value.ToString("N0", culture)</span>@stat.Suffix</strong>

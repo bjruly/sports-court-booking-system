@@ -103,7 +103,7 @@
                                 <div class="cust-notif-empty">Đang tải thông báo...</div>
                             </div>
                             <div class="cust-notif-footer">
-                                <a href="@Url.Action("My", "Booking")" class="cust-notif-view-all">Lịch đặt của tôi →</a>
+                                <a href="@Url.Action("My", "Booking")" class="cust-notif-view-all">Lịch đặt của tôi</a>
                             </div>
                         </div>
                     </div>
@@ -207,12 +207,12 @@
                 if (!toastContainer) return;
                 const toast = document.createElement('div');
                 toast.className = 'cust-notif-toast';
-                let icon = '🔔';
-                if (item.title && item.title.includes('hoàn tiền')) icon = '💰';
-                else if (item.title && item.title.includes('hủy')) icon = '❌';
+                let icon = 'bell';
+                if (item.title && item.title.includes('hoàn tiền')) icon = 'card';
+                else if (item.title && item.title.includes('hủy')) icon = 'x';
 
                 toast.innerHTML = `
-                    <div class="cust-notif-icon cust-notif-icon--booking">${icon}</div>
+                    <div class="cust-notif-icon cust-notif-icon--booking"><svg class="icon" aria-hidden="true"><use href="#i-${icon}"></use></svg></div>
                     <div>
                         <div class="cust-notif-toast-title">${escapeHtml(item.title)}</div>
                         <div class="cust-notif-toast-msg">${escapeHtml(item.message)}</div>
@@ -317,18 +317,18 @@
                 notifList.innerHTML = itemsToRender.map(item => {
                     const isUnread = !readIds.includes(item.id);
                     let iconClass = 'cust-notif-icon--booking';
-                    let icon = '🔔';
-                    if (item.title && item.title.includes('hoàn tiền')) { icon = '💰'; }
-                    else if (item.title && item.title.includes('hủy')) { icon = '❌'; }
-                    else if (item.type === 'review') { iconClass = 'cust-notif-icon--review'; icon = '⭐'; }
+                    let icon = 'bell';
+                    if (item.title && item.title.includes('hoàn tiền')) { icon = 'card'; }
+                    else if (item.title && item.title.includes('hủy')) { icon = 'x'; }
+                    else if (item.type === 'review') { iconClass = 'cust-notif-icon--review'; icon = 'star'; }
 
                     return `
                         <div class="cust-notif-item ${isUnread ? 'unread' : 'read-dimmed'}" data-id="${escapeHtml(item.id)}" data-url="${escapeHtml(item.url)}">
-                            <div class="cust-notif-icon ${iconClass}">${icon}</div>
+                            <div class="cust-notif-icon ${iconClass}"><svg class="icon" aria-hidden="true"><use href="#i-${icon}"></use></svg></div>
                             <div class="cust-notif-body">
                                 <div class="cust-notif-item-title">
                                     <span>${escapeHtml(item.title)}</span>
-                                    <button type="button" class="cust-notif-dismiss-btn" title="Ẩn thông báo này" data-dismiss-id="${escapeHtml(item.id)}">✕</button>
+                                    <button type="button" class="cust-notif-dismiss-btn" title="Ẩn thông báo này" data-dismiss-id="${escapeHtml(item.id)}" aria-label="Ẩn thông báo này"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
                                 </div>
                                 <div class="cust-notif-msg">${escapeHtml(item.message)}</div>
                                 <div class="cust-notif-time">${escapeHtml(item.timeAgo)}</div>

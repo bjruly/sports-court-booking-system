@@ -13,25 +13,14 @@
         return $"{sport.ToUpperInvariant()}<span>.</span>";
     }
 
-    string GetSportIcon(string sport)
+    string GetSportIcon(string sport) => sport switch
     {
-        if (string.IsNullOrWhiteSpace(sport)) return "🎯";
-        if (sport.Contains("Cầu lông", StringComparison.OrdinalIgnoreCase)) return "🏸";
-        if (sport.Contains("Bóng đá", StringComparison.OrdinalIgnoreCase)) return "⚽";
-        if (sport.Contains("Pickleball", StringComparison.OrdinalIgnoreCase)) return "🏓";
-        if (sport.Contains("Tennis", StringComparison.OrdinalIgnoreCase)) return "🎾";
-        return "🎯";
-    }
-
-    string GetSportDisplayName(string sport)
-    {
-        if (string.IsNullOrWhiteSpace(sport)) return "THỂ THAO";
-        if (sport.Contains("Cầu lông", StringComparison.OrdinalIgnoreCase)) return "CẦU LÔNG";
-        if (sport.Contains("Bóng đá", StringComparison.OrdinalIgnoreCase)) return "BÓNG ĐÁ";
-        if (sport.Contains("Pickleball", StringComparison.OrdinalIgnoreCase)) return "PICKLEBALL";
-        if (sport.Contains("Tennis", StringComparison.OrdinalIgnoreCase)) return "TENNIS";
-        return sport.ToUpperInvariant();
-    }
+        _ when sport.Contains("Cầu lông", StringComparison.OrdinalIgnoreCase) => "#i-badminton",
+        _ when sport.Contains("Bóng đá", StringComparison.OrdinalIgnoreCase) => "#i-football",
+        _ when sport.Contains("Pickleball", StringComparison.OrdinalIgnoreCase) => "#i-pickleball",
+        _ when sport.Contains("Tennis", StringComparison.OrdinalIgnoreCase) => "#i-tennis",
+        _ => "#i-court"
+    };
 }
 
 @{
@@ -68,12 +57,8 @@
                 </span>
             </summary>
             <form class="search-panel" asp-controller="Home" asp-action="Index" asp-fragment="court-search" method="get">
-            <div class="search-intro">
-                <span class="search-icon" aria-hidden="true">⌕</span>
-                <span><strong>Tìm sân phù hợp</strong><small>Chọn tiêu chí để bắt đầu</small></span>
-            </div>
             <label class="filter-field">
-                <span>MÔN THỂ THAO</span>
+                <span>Môn thể thao</span>
                 <select name="sport">
                     <option value="">Tất cả môn</option>
                     <option value="Cầu lông" selected="@(Model.Sport == "Cầu lông")">Cầu lông</option>
@@ -83,15 +68,15 @@
                 </select>
             </label>
             <label class="filter-field">
-                <span>KHU VỰC</span>
+                <span>Khu vực</span>
                 <input type="search" name="area" value="@Model.Area" placeholder="Quận, thành phố" />
             </label>
             <label class="filter-field filter-field--date">
-                <span>NGÀY CHƠI</span>
+                <span>Ngày chơi</span>
                 <input type="date" name="date" value="@Model.PlayDate.ToString("yyyy-MM-dd")" />
             </label>
             <label class="filter-field">
-                <span>GIỜ BẮT ĐẦU</span>
+                <span>Giờ bắt đầu</span>
                 <select name="startHour">
                     <option value="">Chưa chọn</option>
                     @foreach (var hour in Enumerable.Range(BookingRules.OpeningHour, BookingRules.ClosingHour - BookingRules.OpeningHour))
@@ -101,7 +86,7 @@
                 </select>
             </label>
             <label class="filter-field">
-                <span>GIỜ KẾT THÚC</span>
+                <span>Giờ kết thúc</span>
                 <select name="endHour">
                     <option value="">Chưa chọn</option>
                     @foreach (var hour in Enumerable.Range(BookingRules.OpeningHour + 1, BookingRules.ClosingHour - BookingRules.OpeningHour))
@@ -111,16 +96,16 @@
                 </select>
             </label>
             <label class="filter-field">
-                <span>GIÁ TỪ (Đ/GIỜ)</span>
+                <span>Giá từ (đ/giờ)</span>
                 <input type="number" name="minPrice" min="0" step="any" value="@(Model.MinPrice?.ToString(CultureInfo.InvariantCulture))" placeholder="Ví dụ: 80000" />
             </label>
             <label class="filter-field">
-                <span>GIÁ ĐẾN (Đ/GIỜ)</span>
+                <span>Giá đến (đ/giờ)</span>
                 <input type="number" name="maxPrice" min="0" step="any" value="@(Model.MaxPrice?.ToString(CultureInfo.InvariantCulture))" placeholder="Ví dụ: 150000" />
             </label>
 
             <label class="filter-field">
-            <span>SẮP XẾP</span>
+            <span>Sắp xếp</span>
 
             <select name="sortBy">
             <option value="default" selected="@(Model.SortBy == "default")">Mặc định</option>
@@ -130,25 +115,24 @@
             <option value="price_desc" selected="@(Model.SortBy == "price_desc")">Giá cao đến thấp</option>
             </select>
             </label>
-            <button class="button button--search" type="submit">Tìm sân <span aria-hidden="true">↗</span></button>
+            <button class="button button--search" type="submit"><svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>Tìm sân</button>
         </form>
         </details>
 
         <div class="section-heading">
             <div>
-                <p class="eyebrow eyebrow--dark"><span class="eyebrow-line"></span> SÂN ĐƯỢC GỢI Ý</p>
                 <h2>Một trận hay,<br class="mobile-break" /> bắt đầu từ <em>một cú hẹn.</em></h2>
             </div>
-            <p class="section-aside">Một vài lựa chọn để bạn<br />bắt đầu lên lịch hôm nay.</p>
+            <p class="section-aside">@Model.Courts.Count cơ sở, lịch ngày @Model.PlayDate.ToString("dd/MM", CultureInfo.InvariantCulture)</p>
         </div>
 
         @if (Model.Courts.Count == 0)
         {
             <div class="empty-state" role="status">
-                <span class="empty-state-icon" aria-hidden="true">⌕</span>
+                <span class="empty-state-icon" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg></span>
                 <h3>Chưa tìm thấy sân phù hợp</h3>
-                <p>Thử đổi môn thể thao hoặc khu vực tìm kiếm nhé.</p>
-                <a class="text-link" asp-controller="Home" asp-action="Index">Xóa bộ lọc <span aria-hidden="true">↗</span></a>
+                <p>Thử đổi môn, khu vực, khung giờ hoặc mức giá.</p>
+                <a class="text-link" asp-controller="Home" asp-action="Index">Xóa bộ lọc</a>
             </div>
         }
         else
@@ -159,14 +143,13 @@
                     <article class="court-card reveal">
                         <a class="court-card-link"
                            href="@Url.Action("CourtDetails", "Home", new { id = court.Id, date = Model.PlayDate.ToString("yyyy-MM-dd"), selectedHours = Model.SelectedHours })"
-                           aria-label="@($"Xem chi tiết {court.CourtName}")">
+                           aria-label="@($"{court.FacilityName}, {court.Sport}, {court.CourtCount} sân, giá từ {court.StartingPrice.ToString("N0", culture)} đồng mỗi giờ")">
                             <div class="court-visual @court.VisualClass" aria-hidden="true">
-                                <span class="visual-tag">@GetSportIcon(court.Sport) @GetSportDisplayName(court.Sport)</span>
+                                <span class="visual-tag"><svg class="icon"><use href="@GetSportIcon(court.Sport)"></use></svg></span>
                                 <span class="visual-number">@Html.Raw(GetSportVisualHtml(court.Sport))</span>
                                 <span class="visual-lines"></span>
                                 <span class="visual-corner visual-corner--one"></span>
                                 <span class="visual-corner visual-corner--two"></span>
-                                <span class="visual-caption">@court.District.ToUpperInvariant()<br />SẴN SÀNG</span>
                             </div>
                             <div class="court-card-body">
                                 <div class="court-card-title-row">
@@ -174,23 +157,12 @@
                                         <span class="court-location">@court.District · @court.City</span>
                                         <h3>@court.FacilityName</h3>
                                     </div>
-                                    <span class="card-arrow" aria-hidden="true">↗</span>
                                 </div>
-                                <p class="court-name">
-                                    @if (court.CourtCount > 1)
-                                    {
-                                        <span>@court.CourtCount sân sẵn sàng (@court.CourtNamesSummary)</span>
-                                    }
-                                    else
-                                    {
-                                        <span>1 sân sẵn sàng (@court.CourtName)</span>
-                                    }
-                                    <span>·</span> Mở cửa @court.OpeningHours
-                                </p>
+                                <p class="court-name" title="@court.CourtNamesSummary">@court.CourtCount sân, mở cửa @court.OpeningHours</p>
                                 <p class="court-description">@court.Description</p>
                                 <div class="court-card-bottom">
                                     <span>Giá từ <strong>@court.StartingPrice.ToString("N0", culture)₫</strong><small> / giờ</small></span>
-                                    <span class="text-link"> Chọn sân đặt lịch <span aria-hidden="true">→</span></span>
+                                    <span class="text-link">Chọn sân <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></span>
                                 </div>
                             </div>
                         </a>
@@ -201,7 +173,7 @@
 
         <div class="catalog-footnote">
             <span class="footnote-mark">i</span>
-            <span>Giá hiển thị là giá cơ bản mỗi giờ. Khung giờ cao điểm từ 17:00 có phụ thu.</span>
+            <span>Đây là giá thấp nhất mỗi giờ của cơ sở. Giờ cao điểm có phụ thu, giá từng giờ hiện rõ khi bạn chọn sân.</span>
         </div>
     </div>
 </section>
