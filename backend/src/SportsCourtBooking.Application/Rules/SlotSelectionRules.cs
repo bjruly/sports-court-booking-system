@@ -11,24 +11,31 @@ public static class SlotSelectionRules
     public static RestoredSelection Restore(
         IEnumerable<int>? requestedHours,
         IReadOnlyCollection<int> bookedHours,
-        IReadOnlyCollection<int> pastHours)
+        IReadOnlyCollection<int> pastHours,
+        IReadOnlyCollection<int>? closedHours = null)
     {
         if (!BookingRules.TryNormalizeHours(requestedHours, out var hours, out _))
         {
             return new RestoredSelection([], null);
         }
 
-        var booked = hours.Where(bookedHours.Contains).ToArray();
-        var past = hours.Where(hour => pastHours.Contains(hour) && !bookedHours.Contains(hour)).ToArray();
-        if (booked.Length == 0 && past.Length == 0)
+        var closed = hours.Where(hour => closedHours?.Contains(hour) == true).ToArray();
+        var booked = hours.Except(closed).Where(bookedHours.Contains).ToArray();
+        var past = hours.Except(closed).Except(booked).Where(pastHours.Contains).ToArray();
+        if (closed.Length == 0 && booked.Length == 0 && past.Length == 0)
         {
             return new RestoredSelection(hours, null);
         }
 
         // Bỏ một giờ ở giữa làm các giờ còn lại không liền nhau, nên chỉ giữ đoạn liền dài nhất.
-        var kept = LongestRun(hours.Except(booked).Except(past));
+        var kept = LongestRun(hours.Except(closed).Except(booked).Except(past));
 
         var reasons = new List<string>();
+        if (closed.Length > 0)
+        {
+            reasons.Add($"{FormatRanges(closed)} ngoài giờ mở cửa");
+        }
+
         if (past.Length > 0)
         {
             reasons.Add($"{FormatRanges(past)} đã qua");

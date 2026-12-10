@@ -155,7 +155,9 @@ public class HomeController : Controller
 
     // Một thẻ là cả cơ sở: chỉ ẩn khi mọi sân của cơ sở đều bận trong khung giờ đang tìm.
     courts = courts.Where(court =>
-        court.CourtIds.Any(courtId => !busyCourtIds.Contains(courtId))
+        court.OpeningHour <= startHour
+        && court.ClosingHour >= endHour
+        && court.CourtIds.Any(courtId => !busyCourtIds.Contains(courtId))
     );
     }
 
@@ -438,7 +440,7 @@ public class HomeController : Controller
         }
 
         TempData["SuccessMessage"] =
-            $"Đã tạo đơn đặt sân {startTime:HH:mm} - {endTime:HH:mm} ngày {date:dd/MM/yyyy}, tổng {result.Data?.TotalPrice.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("vi-VN"))}₫. Vui lòng xem chi tiết đơn để tiến hành thanh toán trong thời hạn giữ chỗ.";
+            $"Đã tạo đơn đặt sân {startTime:HH:mm} - {endTime:HH:mm} ngày {date:dd/MM/yyyy}, tổng {VietnamCurrency.Format(result.Data?.TotalPrice ?? 0m)}. Vui lòng xem chi tiết đơn để tiến hành thanh toán trong thời hạn giữ chỗ.";
         return RedirectToAction("My", "Booking");
     }
 
@@ -514,6 +516,9 @@ public class HomeController : Controller
                     ? primaryCourt.FacilityName
                     : primaryCourt.Location;
 
+                var (openingHour, closingHour) = BookingRules.GetBookableHours(
+                    primaryCourt.FacilityOpenTime, primaryCourt.FacilityCloseTime);
+
                 var courtNamesSummary = string.Join(", ", groupList.Select(c =>
                 {
                     var name = c.Name;
@@ -529,7 +534,8 @@ public class HomeController : Controller
                     Sport = string.IsNullOrWhiteSpace(primaryCourt.CourtTypeName) ? "Cầu lông" : primaryCourt.CourtTypeName,
                     District = district,
                     City = "TP. Hồ Chí Minh",
-                    OpeningHours = $"{BookingRules.OpeningHour:00}:00–{BookingRules.ClosingHour:00}:00",
+                    OpeningHour = openingHour,
+                    ClosingHour = closingHour,
                     StartingPrice = groupList.Min(c => c.PricePerHour),
                     PeakStartHour = primaryCourt.PeakStartHour,
                     PeakSurcharge = primaryCourt.PeakSurcharge,
@@ -550,6 +556,7 @@ public class HomeController : Controller
         {
             var district = string.IsNullOrWhiteSpace(c.District) ? "TP. Hồ Chí Minh" : c.District;
             var facilityName = !string.IsNullOrWhiteSpace(c.FacilityName) ? c.FacilityName : c.Location;
+            var (openingHour, closingHour) = BookingRules.GetBookableHours(c.FacilityOpenTime, c.FacilityCloseTime);
 
             return new CourtCardViewModel
             {
@@ -560,7 +567,8 @@ public class HomeController : Controller
                 Sport = string.IsNullOrWhiteSpace(c.CourtTypeName) ? "Cầu lông" : c.CourtTypeName,
                 District = district,
                 City = "TP. Hồ Chí Minh",
-                OpeningHours = $"{BookingRules.OpeningHour:00}:00–{BookingRules.ClosingHour:00}:00",
+                OpeningHour = openingHour,
+                ClosingHour = closingHour,
                 StartingPrice = c.PricePerHour,
                 PeakStartHour = c.PeakStartHour,
                 PeakSurcharge = c.PeakSurcharge,
@@ -602,9 +610,13 @@ public class HomeController : Controller
             && new TimeOnly(hour, 0) < booking.EndTime
             && new TimeOnly(hour + 1, 0) > booking.StartTime);
 
+        // Các sân để so sánh cùng cơ sở nên cùng giờ mở cửa.
+        bool IsClosed(int hour) => hour < court.OpeningHour || hour >= court.ClosingHour;
+
         var slots = Enumerable.Range(BookingRules.OpeningHour, BookingRules.ClosingHour - BookingRules.OpeningHour)
             .Select(hour =>
             {
+                var isClosed = IsClosed(hour);
                 var isBookedInDb = IsBooked(court.Id, hour);
                 var isPast = BookingRules.IsSlotInPast(playDate, hour, now);
 
@@ -614,9 +626,10 @@ public class HomeController : Controller
                     // Cùng công thức giá với BookingService nên giá hiển thị luôn khớp giá lưu trong database
                     Price = BookingRules.GetSlotPrice(
                         court.StartingPrice, hour, court.PeakStartHour, court.PeakSurcharge),
-                    IsAvailable = !isBookedInDb && !isPast,
+                    IsAvailable = !isClosed && !isBookedInDb && !isPast,
+                    IsClosed = isClosed,
                     IsPast = isPast && !isBookedInDb,
-                    StatusLabel = isBookedInDb ? "Đã có người đặt" : isPast ? "Đã qua" : "Còn trống"
+                    StatusLabel = isClosed ? "Ngoài giờ mở cửa" : isBookedInDb ? "Đã có người đặt" : isPast ? "Đã qua" : "Còn trống"
                 };
             })
             .ToArray();
@@ -624,7 +637,8 @@ public class HomeController : Controller
         var restored = SlotSelectionRules.Restore(
             requestedHours,
             bookedHours: slots.Where(slot => !slot.IsAvailable && !slot.IsPast).Select(slot => slot.StartHour).ToArray(),
-            pastHours: slots.Where(slot => slot.IsPast).Select(slot => slot.StartHour).ToArray());
+            pastHours: slots.Where(slot => slot.IsPast).Select(slot => slot.StartHour).ToArray(),
+            closedHours: slots.Where(slot => slot.IsClosed).Select(slot => slot.StartHour).ToArray());
         var messages = new[] { errorMessage, restored.Message }.Where(message => message is not null);
 
         return new CourtScheduleViewModel
@@ -639,7 +653,8 @@ public class HomeController : Controller
                     CourtName = item.CourtName,
                     FreeHours = slots
                         .Select(slot => slot.StartHour)
-                        .Where(hour => !BookingRules.IsSlotInPast(playDate, hour, now) && !IsBooked(item.Id, hour))
+                        .Where(hour => !IsClosed(hour)
+                            && !BookingRules.IsSlotInPast(playDate, hour, now) && !IsBooked(item.Id, hour))
                         .ToArray()
                 })
                 .ToArray(),

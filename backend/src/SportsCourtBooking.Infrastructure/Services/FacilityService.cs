@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using SportsCourtBooking.Application.DTOs;
 using SportsCourtBooking.Application.Interfaces;
+using SportsCourtBooking.Application.Rules;
 using SportsCourtBooking.Domain.Entities;
 using SportsCourtBooking.Domain.Enums;
 using SportsCourtBooking.Infrastructure.Data;
@@ -124,14 +125,17 @@ public class FacilityService : IFacilityService
         if (string.IsNullOrWhiteSpace(request.PhoneNumber))
             return (false, "Số điện thoại liên hệ không được để trống.", null);
 
+        if (BookingRules.ValidateFacilityHours(request.OpenTime, request.CloseTime) is { } hoursError)
+            return (false, hoursError, null);
+
         var facility = new Facility
         {
             Name = request.Name.Trim(),
             Address = request.Address.Trim(),
             PhoneNumber = request.PhoneNumber.Trim(),
             Description = request.Description?.Trim(),
-            OpenTime = string.IsNullOrWhiteSpace(request.OpenTime) ? "06:00" : request.OpenTime.Trim(),
-            CloseTime = string.IsNullOrWhiteSpace(request.CloseTime) ? "22:00" : request.CloseTime.Trim(),
+            OpenTime = request.OpenTime.Trim(),
+            CloseTime = request.CloseTime.Trim(),
             IsApproved = true,
             IsActive = true,
             CreatedAt = DateTime.UtcNow
@@ -174,12 +178,15 @@ public class FacilityService : IFacilityService
         if (string.IsNullOrWhiteSpace(request.PhoneNumber))
             return (false, "Số điện thoại không được để trống.");
 
+        if (BookingRules.ValidateFacilityHours(request.OpenTime, request.CloseTime) is { } hoursError)
+            return (false, hoursError);
+
         facility.Name = request.Name.Trim();
         facility.Address = request.Address.Trim();
         facility.PhoneNumber = request.PhoneNumber.Trim();
         facility.Description = request.Description?.Trim();
-        facility.OpenTime = string.IsNullOrWhiteSpace(request.OpenTime) ? "06:00" : request.OpenTime.Trim();
-        facility.CloseTime = string.IsNullOrWhiteSpace(request.CloseTime) ? "22:00" : request.CloseTime.Trim();
+        facility.OpenTime = request.OpenTime.Trim();
+        facility.CloseTime = request.CloseTime.Trim();
         facility.UpdatedAt = DateTime.UtcNow;
         _context.RecordAdminActivity(adminUserId, "Sửa thông tin cơ sở", $"Cơ sở #{facility.Id} · {facility.Name}");
 
@@ -194,48 +201,14 @@ public class FacilityService : IFacilityService
             return (false, "Không tìm thấy cơ sở.");
 
         facility.IsApproved = true;
-        facility.IsActive = true;
         facility.UpdatedAt = DateTime.UtcNow;
 
-        // Kích hoạt toàn bộ các sân thuộc cơ sở này để khách hàng có thể đặt trên hệ thống
-        var facilityCourts = await _context.Courts.Where(c => c.FacilityId == facilityId).ToListAsync();
-        if (facilityCourts.Count == 0)
+        // Duyệt lần đầu: các sân được tạo ở trạng thái ngừng hoạt động nên cần mở.
+        // Duyệt lại: đã có sân đang mở, giữ nguyên sân nào chủ sân tự ngừng hoặc đang bảo trì.
+        var courts = await _context.Courts.Where(c => c.FacilityId == facilityId).ToListAsync();
+        if (courts.All(court => court.Status != CourtStatus.Active))
         {
-            var defaultCourtType = await _context.CourtTypes.FirstOrDefaultAsync() ?? new CourtType { Id = 1, Name = "Cầu lông" };
-            var ownerId = facility.OwnerId ?? await _context.GetDemoOwnerIdAsync();
-            var newCourts = new List<Court>
-            {
-                new()
-                {
-                    OwnerId = ownerId,
-                    FacilityId = facility.Id,
-                    CourtTypeId = defaultCourtType.Id,
-                    Name = $"Sân 1 ({defaultCourtType.Name})",
-                    Location = facility.Address,
-                    District = "TP. Hồ Chí Minh",
-                    PricePerHour = 80000m,
-                    Status = CourtStatus.Active,
-                    CreatedAt = DateTime.UtcNow
-                },
-                new()
-                {
-                    OwnerId = ownerId,
-                    FacilityId = facility.Id,
-                    CourtTypeId = defaultCourtType.Id,
-                    Name = $"Sân 2 ({defaultCourtType.Name})",
-                    Location = facility.Address,
-                    District = "TP. Hồ Chí Minh",
-                    PricePerHour = 80000m,
-                    Status = CourtStatus.Active,
-                    CreatedAt = DateTime.UtcNow
-                }
-            };
-            await _context.Courts.AddRangeAsync(newCourts);
-            facilityCourts = newCourts;
-        }
-        else
-        {
-            foreach (var court in facilityCourts)
+            foreach (var court in courts.Where(court => court.Status == CourtStatus.Inactive))
             {
                 court.Status = CourtStatus.Active;
             }
@@ -243,7 +216,11 @@ public class FacilityService : IFacilityService
 
         _context.RecordAdminActivity(adminUserId, "Phê duyệt cơ sở", $"Cơ sở #{facility.Id} · {facility.Name}");
         await _context.SaveChangesAsync();
-        return (true, $"Đã phê duyệt cơ sở \"{facility.Name}\" và kích hoạt {facilityCourts.Count} sân thành công.");
+
+        var note = !facility.IsActive ? " Cơ sở vẫn đang tạm khóa, cần mở khóa để nhận đặt."
+            : courts.Count == 0 ? " Cơ sở chưa có sân nào, chủ sân cần thêm sân để nhận đặt."
+            : $" {courts.Count(court => court.Status == CourtStatus.Active)} sân đang mở nhận đặt.";
+        return (true, $"Đã phê duyệt cơ sở \"{facility.Name}\".{note}");
     }
 
     public async Task<(bool Success, string Message, bool? IsActive)> ToggleLockFacilityAsync(int facilityId, string? reason, int? adminUserId = null)
@@ -255,28 +232,12 @@ public class FacilityService : IFacilityService
         facility.IsActive = !facility.IsActive;
         facility.UpdatedAt = DateTime.UtcNow;
 
-        var facilityCourts = await _context.Courts.Where(c => c.FacilityId == facilityId).ToListAsync();
-        if (!facility.IsActive)
-        {
-            facility.SuspensionReason = string.IsNullOrWhiteSpace(reason)
+        // Cơ sở bị khóa thì mọi sân đã ngừng nhận đặt, nên không đổi trạng thái riêng của từng sân.
+        facility.SuspensionReason = facility.IsActive
+            ? null
+            : string.IsNullOrWhiteSpace(reason)
                 ? "Tạm khóa theo quyết định của Quản trị viên hệ thống"
                 : reason.Trim();
-            foreach (var court in facilityCourts)
-            {
-                court.Status = CourtStatus.Inactive;
-            }
-        }
-        else
-        {
-            facility.SuspensionReason = null;
-            if (facility.IsApproved)
-            {
-                foreach (var court in facilityCourts)
-                {
-                    court.Status = CourtStatus.Active;
-                }
-            }
-        }
 
         _context.RecordAdminActivity(adminUserId, facility.IsActive ? "Mở khóa cơ sở" : "Khóa cơ sở",
             $"Cơ sở #{facility.Id} · {facility.Name}");

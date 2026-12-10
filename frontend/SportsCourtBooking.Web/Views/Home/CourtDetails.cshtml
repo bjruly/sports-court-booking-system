@@ -7,6 +7,8 @@
     ViewData["Title"] = $"Danh sách sân tại {Model.Court.Location}";
     var culture = CultureInfo.GetCultureInfo("vi-VN");
     var activeCourtsCount = Model.AvailableCourts.Count;
+    var (openingHour, closingHour) = BookingRules.GetBookableHours(
+        Model.Court.FacilityOpenTime, Model.Court.FacilityCloseTime);
 }
 
 <section class="page-section">
@@ -32,7 +34,7 @@
                 <h1>@(!string.IsNullOrWhiteSpace(Model.Court.FacilityName) ? Model.Court.FacilityName : $"Cơ sở {Model.Court.Location}")</h1>
 
                 <p class="page-subtitle">
-                    Mở cửa @($"{BookingRules.OpeningHour:00}:00")–@($"{BookingRules.ClosingHour:00}:00") · Hiện có <strong>@activeCourtsCount sân sẵn sàng đón khách</strong>
+                    Mở cửa @($"{openingHour:00}:00")–@($"{closingHour:00}:00") · Hiện có <strong>@activeCourtsCount sân sẵn sàng đón khách</strong>
                 </p>
             </div>
 
@@ -106,9 +108,9 @@
 
                         <dt>Giờ hoạt động</dt>
                         <dd>
-                            @($"{BookingRules.OpeningHour:00}:00")
+                            @($"{openingHour:00}:00")
                             –
-                            @($"{BookingRules.ClosingHour:00}:00")
+                            @($"{closingHour:00}:00")
                         </dd>
 
                         <dt>Số lượng sân</dt>

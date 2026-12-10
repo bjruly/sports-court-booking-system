@@ -44,7 +44,11 @@ public sealed class CourtCardViewModel
 
     public string City { get; init; } = string.Empty;
 
-    public string OpeningHours { get; init; } = string.Empty;
+    public int OpeningHour { get; init; } = BookingRules.OpeningHour;
+
+    public int ClosingHour { get; init; } = BookingRules.ClosingHour;
+
+    public string OpeningHours => $"{OpeningHour:00}:00–{ClosingHour:00}:00";
 
     public decimal StartingPrice { get; init; }
 
@@ -98,6 +102,8 @@ public sealed class CourtSlotViewModel
     public bool IsAvailable { get; init; }
 
     public bool IsPast { get; init; }
+
+    public bool IsClosed { get; init; }
 
     public string StatusLabel { get; init; } = string.Empty;
 }

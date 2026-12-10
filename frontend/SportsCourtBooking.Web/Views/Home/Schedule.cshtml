@@ -19,10 +19,10 @@
 
     var periods = new[]
     {
-        (Name: "Sáng", From: BookingRules.OpeningHour, To: 12),
-        (Name: "Chiều", From: 12, To: 18),
-        (Name: "Tối", From: 18, To: BookingRules.ClosingHour)
-    };
+        (Name: "Sáng", From: Model.Court.OpeningHour, To: Math.Min(12, Model.Court.ClosingHour)),
+        (Name: "Chiều", From: Math.Max(12, Model.Court.OpeningHour), To: Math.Min(18, Model.Court.ClosingHour)),
+        (Name: "Tối", From: Math.Max(18, Model.Court.OpeningHour), To: Model.Court.ClosingHour)
+    }.Where(period => period.From < period.To);
 
     // Vạch sân đúng theo môn, dùng làm nền cho ô hiển thị giờ đã chọn.
     var courtLines = Model.Court.Sport switch

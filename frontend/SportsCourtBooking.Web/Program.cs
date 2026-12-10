@@ -1,9 +1,12 @@
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
+using SportsCourtBooking.Application.Interfaces;
 using SportsCourtBooking.Domain.Entities;
 using SportsCourtBooking.Domain.Enums;
 using SportsCourtBooking.Infrastructure;
 using SportsCourtBooking.Infrastructure.Data;
+using SportsCourtBooking.Web.Extensions;
 using SportsCourtBooking.Web.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -27,6 +30,17 @@ builder.Services
         options.Cookie.SameSite = SameSiteMode.Lax;
         options.ExpireTimeSpan = TimeSpan.FromHours(8);
         options.SlidingExpiration = true;
+        // Tài khoản bị khóa mất quyền ngay ở request kế tiếp, không đợi cookie hết hạn.
+        options.Events.OnValidatePrincipal = async context =>
+        {
+            var userId = context.Principal?.GetUserId();
+            var userService = context.HttpContext.RequestServices.GetRequiredService<IUserService>();
+            if (userId is null || !await userService.IsUserActiveAsync(userId.Value))
+            {
+                context.RejectPrincipal();
+                await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            }
+        };
     });
 
 var app = builder.Build();

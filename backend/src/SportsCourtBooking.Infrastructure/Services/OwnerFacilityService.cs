@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using SportsCourtBooking.Application.DTOs;
 using SportsCourtBooking.Application.Interfaces;
+using SportsCourtBooking.Application.Rules;
 using SportsCourtBooking.Domain.Entities;
 using SportsCourtBooking.Domain.Enums;
 using SportsCourtBooking.Infrastructure.Data;
@@ -109,6 +110,11 @@ public class OwnerFacilityService : IOwnerFacilityService
         var district = string.IsNullOrWhiteSpace(request.District) ? "Quận 10" : request.District.Trim();
         var openTime = string.IsNullOrWhiteSpace(request.OpenTime) ? "06:00" : request.OpenTime.Trim();
         var closeTime = string.IsNullOrWhiteSpace(request.CloseTime) ? "22:00" : request.CloseTime.Trim();
+        if (BookingRules.ValidateFacilityHours(openTime, closeTime) is { } hoursError)
+        {
+            return (false, hoursError);
+        }
+
         var phone = string.IsNullOrWhiteSpace(request.PhoneNumber) ? "" : request.PhoneNumber.Trim();
 
         var facility = new Facility
@@ -187,6 +193,11 @@ public class OwnerFacilityService : IOwnerFacilityService
         var newOpenTime = string.IsNullOrWhiteSpace(request.OpenTime) ? "06:00" : request.OpenTime.Trim();
         var newCloseTime = string.IsNullOrWhiteSpace(request.CloseTime) ? "22:00" : request.CloseTime.Trim();
 
+        if (BookingRules.ValidateFacilityHours(newOpenTime, newCloseTime) is { } hoursError)
+        {
+            return (false, hoursError);
+        }
+
         bool needsReApproval = facility.IsApproved && (
             facility.Name != newName ||
             facility.Address != newAddress ||
@@ -205,12 +216,8 @@ public class OwnerFacilityService : IOwnerFacilityService
 
         if (needsReApproval)
         {
+            // Cơ sở chờ duyệt thì mọi sân đã ngừng nhận đặt, nên giữ nguyên trạng thái riêng của từng sân.
             facility.IsApproved = false;
-            // Tạm ngưng các sân cho đến khi Admin duyệt lại
-            foreach (var court in facility.Courts)
-            {
-                court.Status = CourtStatus.Inactive;
-            }
         }
 
         // Chỉ ghi quận/huyện xuống các sân khi chủ sân thực sự đổi, để không mất giá trị riêng của từng sân.
@@ -303,8 +310,9 @@ public class OwnerFacilityService : IOwnerFacilityService
 
         int newCourtNumber = facility.Courts.Count + 1;
 
-        // Nếu cơ sở đã được Admin duyệt → sân mới Active ngay. Chưa duyệt → Inactive
-        var status = (facility.IsApproved && facility.IsActive)
+        // Sân mới mở ngay nếu cơ sở đã từng được duyệt; cơ sở đăng ký lần đầu thì Admin mở sân khi duyệt.
+        // Cơ sở đang chờ duyệt lại hoặc tạm khóa vẫn chưa nhận đặt, dù sân ở trạng thái mở.
+        var status = facility.IsApproved || facility.Courts.Any(item => item.Status == CourtStatus.Active)
             ? CourtStatus.Active
             : CourtStatus.Inactive;
 
@@ -329,22 +337,9 @@ public class OwnerFacilityService : IOwnerFacilityService
             $"{court.Name} · Cơ sở #{facility.Id}");
         await _context.SaveChangesAsync();
 
-        var statusMsg = status == CourtStatus.Active ? "hoạt động ngay" : "chờ cơ sở được duyệt";
+        var statusMsg = !facility.IsApproved ? "chờ cơ sở được duyệt"
+            : facility.IsActive ? "hoạt động ngay"
+            : "nhận đặt khi cơ sở được mở khóa";
         return (true, $"Đã thêm \"{court.Name}\" vào cơ sở \"{facility.Name}\" ({statusMsg}).");
-    }
-
-    private static bool TryNormalize(
-        OwnerFacilityRequest request,
-        out string name,
-        out string address,
-        out string? description)
-    {
-        name = request.Name?.Trim() ?? string.Empty;
-        address = request.Address?.Trim() ?? string.Empty;
-        description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim();
-
-        return name.Length is >= 2 and <= 150
-            && address.Length is > 0 and <= 255
-            && (description is null || description.Length <= 1000);
     }
 }

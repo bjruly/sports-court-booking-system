@@ -86,6 +86,29 @@ public class BookingRulesTests
         Assert.False(BookingRules.TryNormalizeHours(null, out _, out _));
     }
 
+    // ---------- Giờ mở cửa của cơ sở ----------
+
+    [Theory]
+    [InlineData("08:00", "20:00", 8, 20)]
+    [InlineData("06:30", "21:30", 7, 21)]   // chỉ nhận giờ tròn nằm trọn trong giờ mở cửa
+    [InlineData("05:00", "23:00", 6, 22)]   // không vượt khung giờ của hệ thống
+    [InlineData("06:00", "00:00", 6, 22)]   // mở tới nửa đêm
+    [InlineData(null, null, 6, 22)]         // sân chưa gán cơ sở
+    public void GetBookableHours_UsesFacilityHours(string? open, string? close, int expectedOpen, int expectedClose)
+    {
+        Assert.Equal((expectedOpen, expectedClose), BookingRules.GetBookableHours(open, close));
+    }
+
+    [Theory]
+    [InlineData("20:00", "08:00")]
+    [InlineData("08:15", "08:45")]
+    [InlineData("22:00", "23:30")]
+    [InlineData("abc", "22:00")]
+    public void ValidateFacilityHours_RejectsHoursNobodyCanBook(string open, string close)
+    {
+        Assert.NotNull(BookingRules.ValidateFacilityHours(open, close));
+    }
+
     // ---------- Khoảng thời gian ----------
 
     [Fact]

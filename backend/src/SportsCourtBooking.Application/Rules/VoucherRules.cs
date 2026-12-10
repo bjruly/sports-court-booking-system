@@ -45,7 +45,7 @@ public static class VoucherRules
 
         if (applicationDate < voucher.StartDate || applicationDate > voucher.EndDate)
         {
-            return "Voucher không có hiệu lực vào ngày đặt sân đã chọn.";
+            return "Voucher không có hiệu lực vào hôm nay.";
         }
 
         if (voucher.UsageLimit.HasValue && usedCount >= voucher.UsageLimit.Value)
@@ -70,6 +70,7 @@ public static class VoucherRules
             _ => 0m
         };
 
-        return decimal.Round(Math.Min(subtotal, discount), 2, MidpointRounding.AwayFromZero);
+        // Tiền Việt không có phần lẻ: làm tròn đến đồng để số lưu khớp số hiển thị.
+        return Math.Min(subtotal, decimal.Round(discount, 0, MidpointRounding.AwayFromZero));
     }
 }

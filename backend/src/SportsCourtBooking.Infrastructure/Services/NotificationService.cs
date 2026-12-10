@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SportsCourtBooking.Application.Common;
 using SportsCourtBooking.Application.DTOs;
 using SportsCourtBooking.Application.Interfaces;
 using SportsCourtBooking.Domain.Enums;
@@ -45,21 +46,19 @@ public class NotificationService : INotificationService
 
         if (role == UserRole.Admin)
         {
-            // 1. Cơ sở do người dùng thật đăng ký mới chờ Admin duyệt (loại trừ cơ sở mẫu)
+            // 1. Cơ sở đăng ký mới hoặc vừa đổi thông tin nên phải duyệt lại
             var pendingFacilitiesRaw = await _context.Facilities
                 .AsNoTracking()
                 .Include(f => f.Owner)
-                .Where(f => !f.IsApproved 
-                         && !SeedFacilityNames.Contains(f.Name) 
-                         && f.CreatedAt >= effectiveCutoff)
-                .OrderByDescending(f => f.CreatedAt)
+                .Where(f => !f.IsApproved && (f.UpdatedAt ?? f.CreatedAt) >= effectiveCutoff)
+                .OrderByDescending(f => f.UpdatedAt ?? f.CreatedAt)
                 .Take(5)
                 .ToListAsync();
 
             var pendingFacilities = pendingFacilitiesRaw.Select(f => new NotificationItemDto
             {
                 Id = $"fac_{f.Id}_{f.UpdatedAt?.Ticks ?? f.CreatedAt.Ticks}",
-                Title = "Cơ sở mới chờ duyệt",
+                Title = "Cơ sở chờ duyệt",
                 Message = $"Cơ sở '{f.Name}' của chủ sân {(f.Owner != null ? f.Owner.FullName : "đang đăng ký")} đang chờ duyệt.",
                 Type = "facility",
                 Url = "facilities",
@@ -157,7 +156,8 @@ public class NotificationService : INotificationService
             var approvedFacilitiesRaw = await _context.Facilities
                 .AsNoTracking()
                 .Where(f => f.OwnerId == userId 
-                         && f.IsApproved 
+                         && f.IsApproved
+                         && f.IsActive
                          && f.UpdatedAt != null 
                          && f.UpdatedAt >= effectiveCutoff 
                          && !SeedFacilityNames.Contains(f.Name))
@@ -203,7 +203,7 @@ public class NotificationService : INotificationService
                     : (isRefundPending ? "Đơn đặt sân đã hủy (Đang hoàn tiền)" : "Đơn đặt sân đã bị hủy");
 
                 string refundNote = isRefunded
-                    ? $" Đã hoàn tiền {b.Payment!.Amount:N0}đ."
+                    ? $" Đã hoàn tiền {VietnamCurrency.Format(b.Payment!.Amount)}."
                     : (isRefundPending ? " Yêu cầu hoàn tiền đang được chủ sân xử lý." : "");
 
                 return new NotificationItemDto
@@ -238,7 +238,7 @@ public class NotificationService : INotificationService
                 {
                     Id = $"cust_refund_{p.Id}_{p.UpdatedAt?.Ticks ?? p.CreatedAt.Ticks}",
                     Title = "Hoàn tiền đơn đặt sân ✓",
-                    Message = $"Bạn đã được hoàn {p.Amount:N0}đ cho đơn đặt sân #{(p.Booking != null ? p.Booking.Id : p.BookingId)} ({(p.Booking?.Court != null ? p.Booking.Court.Name : "sân")}).",
+                    Message = $"Bạn đã được hoàn {VietnamCurrency.Format(p.Amount)} cho đơn đặt sân #{(p.Booking != null ? p.Booking.Id : p.BookingId)} ({(p.Booking?.Court != null ? p.Booking.Court.Name : "sân")}).",
                     Type = "booking",
                     Url = p.Booking != null ? $"/Booking/Details/{p.Booking.Id}" : "/Booking/My",
                     CreatedAt = p.UpdatedAt ?? p.CreatedAt
@@ -335,6 +335,6 @@ public class NotificationService : INotificationService
         if (diff.TotalMinutes < 60) return $"{(int)diff.TotalMinutes} phút trước";
         if (diff.TotalHours < 24) return $"{(int)diff.TotalHours} giờ trước";
         if (diff.TotalDays < 7) return $"{(int)diff.TotalDays} ngày trước";
-        return dt.ToLocalTime().ToString("dd/MM/yyyy HH:mm");
+        return VietnamClock.ToVietnamTime(dt).ToString("dd/MM/yyyy HH:mm");
     }
 }

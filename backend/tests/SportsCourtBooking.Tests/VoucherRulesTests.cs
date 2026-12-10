@@ -9,6 +9,7 @@ public class VoucherRulesTests
     [Theory]
     [InlineData(80_000, 25, 20_000)]
     [InlineData(80_000, 100, 80_000)]
+    [InlineData(82_555, 13, 10_732)]
     public void CalculateDiscount_Percentage_UsesSubtotal(decimal subtotal, decimal value, decimal expected)
     {
         var discount = VoucherRules.CalculateDiscount(subtotal, new Voucher

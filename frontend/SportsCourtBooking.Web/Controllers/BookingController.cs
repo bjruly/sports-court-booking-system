@@ -350,7 +350,7 @@ public async Task<IActionResult> My(
             return RedirectToAction("Schedule", "Home", new { id = request.CourtId, date = request.BookingDate.ToString("yyyy-MM-dd") });
         }
 
-        TempData["SuccessMessage"] = $"{result.Message} Tổng tiền: {result.Data?.TotalPrice:N0} VNĐ.";
+        TempData["SuccessMessage"] = $"{result.Message} Tổng tiền: {VietnamCurrency.Format(result.Data?.TotalPrice ?? 0m)}.";
         return result.Data is null
             ? RedirectToAction(nameof(My))
             : RedirectToAction(nameof(Details), new { id = result.Data.Id });

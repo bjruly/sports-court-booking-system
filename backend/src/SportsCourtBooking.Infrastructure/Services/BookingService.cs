@@ -330,6 +330,13 @@ public class BookingService : IBookingService
                 return (false, "Cơ sở của sân chưa được Admin phê duyệt hoặc đang tạm khóa.", null);
             }
 
+            var (openingHour, closingHour) = BookingRules.GetBookableHours(
+                court.Facility?.OpenTime, court.Facility?.CloseTime);
+            if (startTime.Hour < openingHour || endTime.Hour > closingHour)
+            {
+                return (false, $"Cơ sở này chỉ nhận đặt từ {openingHour:00}:00 đến {closingHour:00}:00.", null);
+            }
+
             // 2. Chống đặt trùng khi nhiều người bấm cùng lúc: khóa theo (sân, ngày) trong suốt transaction.
             //    Người đến sau sẽ đợi đến khi người trước commit xong rồi mới kiểm tra lại khung giờ.
             if (_context.Database.IsNpgsql())
@@ -959,7 +966,7 @@ public class BookingService : IBookingService
             await transaction.CommitAsync();
         }
         _logger.LogInformation("Chủ sân {OwnerId} đã tạo yêu cầu hoàn tiền cho đơn {BookingId}", ownerId, bookingId);
-        return (true, $"Đã gửi yêu cầu hoàn tiền {booking.Payment.Amount:N0} đ cho đơn #{bookingId}. Vui lòng tiếp tục xử lý trên trang Hoàn tiền.");
+        return (true, $"Đã gửi yêu cầu hoàn tiền {VietnamCurrency.Format(booking.Payment.Amount)} cho đơn #{bookingId}. Vui lòng tiếp tục xử lý trên trang Hoàn tiền.");
     }
 
     private Task<bool> IsAdminActorAsync(int actorUserId)

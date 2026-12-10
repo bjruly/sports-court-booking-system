@@ -52,14 +52,19 @@ public sealed class HomeDashboardViewModel
         var availabilityDate = PickAvailabilityDate(now);
         var mine = myBookings ?? [];
 
-        var openHours = Enumerable.Range(BookingRules.OpeningHour, BookingRules.ClosingHour - BookingRules.OpeningHour)
-            .Where(hour => !BookingRules.IsSlotInPast(availabilityDate, hour, now))
-            .ToArray();
+        int[] OpenHours(CourtDto court)
+        {
+            var (opening, closing) = BookingRules.GetBookableHours(court.FacilityOpenTime, court.FacilityCloseTime);
+            return Enumerable.Range(opening, closing - opening)
+                .Where(hour => !BookingRules.IsSlotInPast(availabilityDate, hour, now))
+                .ToArray();
+        }
+
         var bookingsByCourt = availabilityDayBookings.ToLookup(b => b.CourtId);
-        var busySlots = activeCourts.Sum(court => openHours.Count(hour =>
+        var busySlots = activeCourts.Sum(court => OpenHours(court).Count(hour =>
             bookingsByCourt[court.Id].Any(b =>
                 new TimeOnly(hour, 0) < b.EndTime && new TimeOnly(hour + 1, 0) > b.StartTime)));
-        var totalSlots = activeCourts.Count * openHours.Length;
+        var totalSlots = activeCourts.Sum(court => OpenHours(court).Length);
 
         bool HasEnded(BookingDto b) => b.BookingDate < today || (b.BookingDate == today && b.EndTime <= time);
 

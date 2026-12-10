@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using SportsCourtBooking.Application.DTOs;
 using SportsCourtBooking.Application.Interfaces;
 using SportsCourtBooking.Domain.Entities;
@@ -44,10 +45,6 @@ public class AuthService : IAuthService
 
         if (!user.IsActive)
         {
-            if (user.Role == UserRole.CourtOwner)
-            {
-                return (false, "Tài Khoản Của Bạn Đang bị khóa liên hệ admin để đc hỗ trợ", null);
-            }
             return (false, "Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên để được hỗ trợ.", null);
         }
 
@@ -88,7 +85,8 @@ public class AuthService : IAuthService
         {
             await _context.SaveChangesAsync();
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException exception) when (
+            exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
             // Hai người đăng ký cùng email cùng lúc: chỉ mục unique của database sẽ từ chối người đến sau.
             _context.Entry(user).State = EntityState.Detached;

@@ -1,3 +1,4 @@
+using System.Globalization;
 using SportsCourtBooking.Domain.Enums;
 
 namespace SportsCourtBooking.Application.Rules;
@@ -150,6 +151,38 @@ public static class BookingRules
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Các giờ tròn khách đặt được ở một cơ sở: phần giao giữa giờ hoạt động của cơ sở và khung giờ của hệ thống.
+    /// Sân chưa gán cơ sở, hoặc cơ sở có giờ không đọc được, dùng khung giờ của hệ thống.
+    /// </summary>
+    public static (int OpeningHour, int ClosingHour) GetBookableHours(string? openTime, string? closeTime)
+        => TryGetBookableHours(openTime, closeTime, out var hours) ? hours : (OpeningHour, ClosingHour);
+
+    /// <summary>Kiểm tra giờ hoạt động chủ sân khai báo. Trả về null nếu hợp lệ.</summary>
+    public static string? ValidateFacilityHours(string? openTime, string? closeTime)
+        => TryGetBookableHours(openTime, closeTime, out _)
+            ? null
+            : $"Giờ đóng cửa phải sau giờ mở cửa và có ít nhất 1 giờ tròn trong khoảng {OpeningHour:00}:00–{ClosingHour:00}:00.";
+
+    private static bool TryGetBookableHours(
+        string? openTime,
+        string? closeTime,
+        out (int OpeningHour, int ClosingHour) hours)
+    {
+        hours = default;
+        if (!TimeOnly.TryParse(openTime, CultureInfo.InvariantCulture, out var open)
+            || !TimeOnly.TryParse(closeTime, CultureInfo.InvariantCulture, out var close))
+        {
+            return false;
+        }
+
+        // Mở 06:30 thì khung tròn đầu tiên là 07:00; đóng 00:00 nghĩa là mở tới nửa đêm.
+        var openingHour = open.Minute > 0 ? open.Hour + 1 : open.Hour;
+        var closingHour = close == TimeOnly.MinValue ? 24 : close.Hour;
+        hours = (Math.Max(openingHour, OpeningHour), Math.Min(closingHour, ClosingHour));
+        return hours.OpeningHour < hours.ClosingHour;
     }
 
     /// <summary>Khung giờ bắt đầu lúc <paramref name="startHour"/> đã trôi qua chưa (theo giờ Việt Nam)?</summary>

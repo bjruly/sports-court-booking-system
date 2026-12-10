@@ -23,6 +23,15 @@ public class SlotSelectionRulesTests
     }
 
     [Fact]
+    public void Restore_NamesHoursOutsideOpeningTime()
+    {
+        var result = SlotSelectionRules.Restore([6, 7, 8], bookedHours: [], pastHours: [], closedHours: [6, 7]);
+
+        Assert.Equal(new[] { 8 }, result.Hours);
+        Assert.Equal("Khung 06:00–08:00 ngoài giờ mở cửa. Vẫn giữ 08:00–09:00 cho bạn.", result.Message);
+    }
+
+    [Fact]
     public void Restore_KeepsLongestRun_WhenMiddleHourIsBooked()
     {
         var result = SlotSelectionRules.Restore([10, 11, 12, 13], bookedHours: [11], pastHours: []);

@@ -202,6 +202,40 @@ public class OwnerWalkInBookingTests
         Assert.NotNull(booking.ExpiresAt);
     }
 
+    [Theory]
+    [InlineData(7, false)]
+    [InlineData(8, true)]
+    [InlineData(19, true)]
+    [InlineData(20, false)]
+    public async Task CreateBookingAsync_OnlyAcceptsFacilityOpeningHours(int startHour, bool accepted)
+    {
+        await using var context = CreateContext();
+        await context.Database.EnsureCreatedAsync();
+        context.Facilities.Add(new Facility
+        {
+            Id = 21, OwnerId = 3, Name = "Cơ sở mở 08-20", Address = "Địa chỉ kiểm thử",
+            OpenTime = "08:00", CloseTime = "20:00"
+        });
+        context.Courts.Add(new Court
+        {
+            Id = 21, OwnerId = 3, FacilityId = 21, Name = "Sân 08-20", CourtTypeId = 1,
+            Location = "Khu A", PricePerHour = 80_000, Status = CourtStatus.Active
+        });
+        await context.SaveChangesAsync();
+
+        var result = await CreateService(context).CreateBookingAsync(new CreateBookingRequest
+        {
+            UserId = 2,
+            CourtId = 21,
+            BookingDate = VietnamClock.Today.AddDays(1),
+            StartTime = new TimeOnly(startHour, 0),
+            EndTime = new TimeOnly(startHour + 1, 0)
+        });
+
+        Assert.Equal(accepted, result.Success);
+        Assert.Equal(accepted ? 1 : 0, await context.Bookings.CountAsync());
+    }
+
     [Fact]
     public async Task CreateBookingAsync_RejectsCourtAtUnapprovedFacility()
     {
