@@ -3,12 +3,10 @@
 
 > **Học phần:** Ngôn ngữ lập trình C#  
 > **Giảng viên hướng dẫn:** TS. Đỗ Như Tài  
-> **Nhóm thực hiện:** Nhóm 9  
+> **Nhóm thực hiện:** Nhóm 9 (danh sách đầy đủ của bản nộp học kì nằm trong báo cáo)  
 > • 3124411038 - Trần Lê Gia Bảo  
 > • 3124411245 - Huỳnh Nhật Quang  
-> • 3124411337 - Nguyễn Thanh Tuấn  
 > • 3124411261 - Đào Hữu Tài  
-> • 3124411198 - Tô Thành Nhân  
 
 ---
 
@@ -72,7 +70,7 @@ graph TD
 | **Bảo mật & Xác thực** | **Cookie Authentication** | ASP.NET Core Built-in | Quản lý phiên làm việc bằng Cookie được mã hóa (`SanNha.Auth`), hỗ trợ bảo vệ dữ liệu bằng Data Protection keys. |
 | **Băm mật khẩu** | **PBKDF2-HMAC-SHA256** | Custom Implementation | Thuật toán băm mật khẩu chuẩn NIST/OWASP với Salt ngẫu nhiên 128-bit và 100.000 vòng lặp. |
 | **Phân quyền người dùng** | **Role-Based Access Control (RBAC)** | Claims-based | Phân định quyền hạn chặt chẽ theo vai trò (`Staff`, `CourtOwner`, `Customer`) trên web qua `[Authorize(Roles = "...")]`; ứng dụng WinForms chỉ nhận tài khoản `Admin`. |
-| **Kiểm thử tự động** | **xUnit & Test SDK** | xUnit 2.5.3 | 104 unit tests và hai test tích hợp PostgreSQL cho đặt đồng thời/hết hạn booking. |
+| **Kiểm thử tự động** | **xUnit & Test SDK** | xUnit 2.5.3 | Unit test cho quy tắc và service, cùng ba test tích hợp PostgreSQL cho đặt đồng thời, hết hạn booking và lịch sử thao tác. |
 | **Đóng gói & Vận hành** | **Docker & Docker Compose** | Engine v24+ | Đóng gói toàn bộ hệ thống gồm 3 containers (`web`, `db`, `pgadmin`), khởi tạo môi trường nhất quán chỉ bằng 1 câu lệnh. |
 
 ---
@@ -187,7 +185,7 @@ Bài toán phức tạp nhất của hệ thống đặt sân là khi hai hoặc
     │       └── Services/                     # AuthService, BookingService, CourtService, ExpirationService
     │
     └── tests/
-        └── SportsCourtBooking.Tests/         # 104 unit tests + 2 PostgreSQL integration tests
+        └── SportsCourtBooking.Tests/         # Unit test và 3 test tích hợp PostgreSQL
 ```
 
 ---

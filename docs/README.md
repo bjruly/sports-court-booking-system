@@ -1,25 +1,12 @@
-# Tài liệu dự án
+# Tài liệu đồ án học kì
 
-Thư mục này lưu báo cáo, checklist và tài liệu tham khảo. Các sơ đồ (ERD, C4, workflow, use case, wireframe) nằm riêng trong [diagrams/](../diagrams/).
+Các file dưới đây được giữ nguyên như lúc nộp cuối tháng 11/2026. Chúng mô tả **bản nộp**, không mô tả những phần phát triển sau học kì. Xem phần khác biệt trong [README chính](../README.md).
 
 | File | Nội dung |
 |---|---|
-| `BaoCao_Nhom_DatSanTheThao.docx` | Báo cáo phân tích hệ thống, khảo sát công nghệ và yêu cầu nghiệp vụ. |
-| [`../diagrams/`](../diagrams/) | Toàn bộ sơ đồ: ERD, C4, workflow, use case, wireframe. |
-| `06_Review_Checklist.md` | Checklist điều phối/review phạm vi MVP, vòng đời booking, ERD và wireframe. |
-| `07_UI_Wireframe.md` | Luồng UI, trạng thái màn hình và tiêu chí review/acceptance. |
-| `TLTK/` | Tài liệu mẫu và nguồn tham khảo được liệt kê hoặc dùng để định hướng báo cáo. |
+| `BaoCao_Nhom9_DatSanTheThao.docx` | Báo cáo đồ án |
+| `Slide_Nhom9_DatSanTheThao.pptx` | Slide thuyết trình |
+| `Nhom9_DatSanTheThao_UseCase.xlsx` | Đặc tả use case |
+| `Nhom9_DatSanTheThao_ScreenDesign.xlsx` | Thiết kế màn hình |
 
-**Công nghệ triển khai:** solution hiện dùng ASP.NET Core MVC + Razor bằng C# theo kiến trúc modular monolith, EF Core và PostgreSQL. Trạng thái tính năng hiện tại được ghi trong [README ở thư mục gốc](../README.md); tài liệu trong thư mục này giữ vai trò phân tích, thiết kế và tham khảo.
-
-## Tài liệu tham khảo chính
-
-Danh mục đầy đủ nằm ở cuối `BaoCao_Nhom_DatSanTheThao.docx`. Các nguồn kỹ thuật chính có thể tra cứu trực tuyến:
-
-- Simon Brown, *The C4 model for visualising software architecture* (2022): [c4model.com](https://c4model.com/)
-- PostgreSQL 16 Documentation: [Range Types](https://www.postgresql.org/docs/16/rangetypes.html), [Constraints](https://www.postgresql.org/docs/16/ddl-constraints.html), [btree_gist](https://www.postgresql.org/docs/16/btree-gist.html).
-- Microsoft Learn: [ASP.NET Core Identity](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/identity?view=aspnetcore-8.0), [MVC role authorization](https://learn.microsoft.com/en-us/aspnet/core/mvc/security/authorization/roles?view=aspnetcore-8.0), [Entity Framework Core](https://learn.microsoft.com/ef/core/) và [.NET support policy](https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core).
-- OWASP Foundation, [OWASP Top 10](https://owasp.org/www-project-top-ten/)
-- VNPAY, [hướng dẫn tích hợp cổng thanh toán PAY](https://sandbox.vnpayment.vn/apis/docs/thanh-toan-pay/pay.html).
-
-Các tài liệu được trích dẫn bằng thông tin thư mục và liên kết; không cần lưu bản sao các tài liệu bên thứ ba trong repository.
+[`07_UI_Wireframe.md`](07_UI_Wireframe.md) ghi luồng giao diện của MVP ban đầu, không thuộc bộ file đã nộp. Các sơ đồ nằm trong [`diagrams/`](../diagrams/README.md). Danh mục tài liệu tham khảo nằm ở cuối báo cáo.

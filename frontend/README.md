@@ -1,13 +1,17 @@
 # Frontend
 
-Tầng giao diện của hệ thống. Cả hai ứng dụng gọi chung service trong `../backend/src/`.
+Hai ứng dụng giao diện, cùng gọi service trong [`backend/`](../backend/README.md).
 
 - `SportsCourtBooking.Web/`: ASP.NET Core MVC cho khách hàng, chủ sân và nhân viên.
-- `SportsCourtBooking.Desktop/`: Windows Forms cho quản trị viên.
+- `SportsCourtBooking.Desktop/`: Windows Forms cho quản trị viên, xem [README của Desktop](SportsCourtBooking.Desktop/README.md).
 
-Chạy từ thư mục gốc repository:
+CSS của web trong `SportsCourtBooking.Web/wwwroot/css/`:
 
-```powershell
-dotnet run --project frontend/SportsCourtBooking.Web
-dotnet run --project frontend/SportsCourtBooking.Desktop
-```
+| File | Dùng cho |
+|---|---|
+| `site.css` | Nền chung |
+| `user-theme.css` | Giao diện khách hàng (`_Layout.cshtml`) |
+| `schedule.css` | Trang chọn giờ |
+| `admin-dark.css` | Khu chủ sân (`_AdminLayout.cshtml`) |
+
+Cách chạy nằm trong [README chính](../README.md).

@@ -1,24 +1,16 @@
 # Backend
 
-Phần nghiệp vụ và dữ liệu của hệ thống, theo modular monolith và phân lớp. Giao diện nằm ở [`../frontend/`](../frontend/README.md); hai phần được gom trong `SportsCourtBooking.sln` ở thư mục gốc.
+Phần nghiệp vụ và dữ liệu, dùng chung cho web và ứng dụng WinForms trong [`frontend/`](../frontend/README.md).
 
-## Thư mục và file liên quan
+| Project | Trách nhiệm | Phụ thuộc |
+|---|---|---|
+| `src/SportsCourtBooking.Domain` | Thực thể và enum | Không |
+| `src/SportsCourtBooking.Application` | DTO, interface của service, quy tắc đặt sân, đánh giá, voucher (`Rules/`) | Domain |
+| `src/SportsCourtBooking.Infrastructure` | `AppDbContext`, migration, băm mật khẩu, cài đặt service | Application, Domain |
+| `tests/SportsCourtBooking.Tests` | Test xUnit, xem [README của tests](tests/README.md) | Cả ba |
 
-- `src/SportsCourtBooking.Application/`: điều phối nghiệp vụ và use case.
-- `src/SportsCourtBooking.Domain/`: thực thể, quy tắc và khái niệm miền.
-- `src/SportsCourtBooking.Infrastructure/`: tích hợp PostgreSQL, EF Core và dịch vụ ngoài.
-- `tests/SportsCourtBooking.Tests/`: project kiểm thử xUnit.
+- Migration EF Core nằm ở `src/SportsCourtBooking.Infrastructure/Data/Migrations/` và tự chạy khi web khởi động.
+- Ràng buộc riêng của PostgreSQL, ví dụ `EXCLUDE` chống đặt trùng giờ, nằm trong các file `Data/*SchemaExtensions.cs`.
+- Mô hình dữ liệu: [diagrams/ERD.md](../diagrams/ERD.md).
 
-## Chạy và kiểm tra
-
-Cài .NET 8 SDK, sau đó chạy các lệnh từ thư mục gốc repository:
-
-```powershell
-dotnet restore SportsCourtBooking.sln
-dotnet build SportsCourtBooking.sln
-dotnet test SportsCourtBooking.sln
-dotnet run --project frontend/SportsCourtBooking.Web
-dotnet run --project frontend/SportsCourtBooking.Desktop
-```
-
-Web hiện có prototype Razor cho tìm sân, chọn giờ, xem lại và các màn hình tài khoản. Dữ liệu sân/giá là mẫu; Identity, PostgreSQL và tạo booking thực chưa được kết nối. Project xUnit đã được tạo nhưng hiện chưa có test case.
+Cách build, chạy và kiểm thử nằm trong [README chính](../README.md).
