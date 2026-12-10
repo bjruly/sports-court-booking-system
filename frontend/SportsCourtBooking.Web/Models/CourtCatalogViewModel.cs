@@ -14,6 +14,9 @@ public sealed class CourtCatalogViewModel
 
     public int? EndHour { get; init; }
 
+    /// <summary>Các khung giờ đang tìm, truyền tiếp sang trang lịch để khách không phải chọn lại.</summary>
+    public int[] SelectedHours { get; init; } = [];
+
     public IReadOnlyList<CourtCardViewModel> Courts { get; init; } = [];
 
     public decimal? MinPrice { get; init; }
@@ -28,6 +31,8 @@ public sealed class CourtCatalogViewModel
 public sealed class CourtCardViewModel
 {
     public int Id { get; init; }
+
+    public int? FacilityId { get; init; }
 
     public string FacilityName { get; init; } = string.Empty;
 
@@ -51,6 +56,9 @@ public sealed class CourtCardViewModel
 
     public string VisualClass { get; init; } = string.Empty;
 
+    /// <summary>Các sân mà thẻ này đại diện (một thẻ trên trang chủ là một cơ sở).</summary>
+    public int[] CourtIds { get; init; } = [];
+
     public int CourtCount { get; init; } = 1;
 
     public string CourtNamesSummary { get; init; } = string.Empty;
@@ -66,7 +74,19 @@ public sealed class CourtScheduleViewModel
 
     public string? ErrorMessage { get; init; }
 
-    public IReadOnlyList<CourtCardViewModel> SiblingCourts { get; init; } = [];
+    /// <summary>Các sân cùng cơ sở (gồm cả sân đang xem) kèm giờ còn trống trong ngày, để khách so sánh.</summary>
+    public IReadOnlyList<CourtAvailabilityViewModel> Courts { get; init; } = [];
+
+    public int[] SelectedHours { get; init; } = [];
+}
+
+public sealed class CourtAvailabilityViewModel
+{
+    public int CourtId { get; init; }
+
+    public string CourtName { get; init; } = string.Empty;
+
+    public int[] FreeHours { get; init; } = [];
 }
 
 public sealed class CourtSlotViewModel
@@ -76,6 +96,8 @@ public sealed class CourtSlotViewModel
     public decimal Price { get; init; }
 
     public bool IsAvailable { get; init; }
+
+    public bool IsPast { get; init; }
 
     public string StatusLabel { get; init; } = string.Empty;
 }

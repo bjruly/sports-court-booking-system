@@ -9,4 +9,6 @@ public class CourtDetailsViewModel
     public DateOnly PlayDate { get; set; }
 
     public IReadOnlyList<CourtDto> AvailableCourts { get; set; } = Array.Empty<CourtDto>();
+
+    public int[] SelectedHours { get; set; } = [];
 }

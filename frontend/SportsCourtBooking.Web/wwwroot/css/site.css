@@ -189,52 +189,18 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .page-heading h1 { margin: 0; font: 700 38px/1.12 "Manrope", sans-serif; letter-spacing: -.05em; }
 .page-subtitle { margin: 9px 0 0; color: var(--muted); font-size: 12px; }
 .page-subtitle span { padding: 0 5px; color: #aab3ad; }
-.page-heading--schedule { margin-bottom: 30px; }
 
-.schedule-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; align-items: start; gap: 20px; }
-.schedule-card, .booking-summary, .review-card, .review-summary { border: 1px solid #e4e9e2; border-radius: 8px; background: #fff; }
-.schedule-card { padding: 23px; }
-.schedule-card-header { display: flex; justify-content: space-between; align-items: center; gap: 15px; }
-.schedule-card-header .eyebrow { margin-bottom: 8px; }
-.schedule-card-header h2 { margin: 0; font: 700 22px "Manrope", sans-serif; letter-spacing: -.035em; }
-.date-picker { display: flex; align-items: center; overflow: hidden; border: 1px solid var(--line); border-radius: 5px; background: #fff; }
-.date-picker input { min-width: 145px; padding: 10px; border: 0; color: var(--ink); font-size: 11px; }
-.date-picker button { width: 38px; align-self: stretch; border: 0; color: var(--ink); background: var(--green); cursor: pointer; }
-.schedule-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 20px 0 14px; padding: 13px 0; border-top: 1px solid #edf0eb; border-bottom: 1px solid #edf0eb; }
-.selected-date { font-size: 12px; font-weight: 700; }
-.slot-legend { display: flex; flex-wrap: wrap; gap: 13px; color: #79857e; font-size: 9px; }
-.slot-legend span { display: inline-flex; align-items: center; gap: 5px; }
-.legend-dot { width: 8px; height: 8px; display: inline-block; border-radius: 2px; }
-.legend-dot--available { border: 1px solid #b8c5a6; background: #f4f8ed; }
-.legend-dot--busy { background: #e7eae6; }
-.legend-dot--selected { background: #315f48; }
-.slot-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
-.slot-button { min-width: 0; min-height: 76px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 4px; padding: 9px 10px; border: 1px solid #dfe7d7; border-radius: 5px; color: var(--ink); background: #fbfcf9; text-align: left; cursor: pointer; transition: border-color .15s ease, background .15s ease, color .15s ease; }
-.slot-button:hover:not(:disabled) { border-color: #9ab574; background: #f4f8ed; }
-.slot-time { font: 700 13px "Manrope", sans-serif; }
-.slot-price { color: #62705f; font-size: 10px; }
-.slot-status { color: #809079; font-size: 8px; }
-.slot-button.is-selected { border-color: #315f48; color: white; background: #315f48; }
-.slot-button.is-selected .slot-price, .slot-button.is-selected .slot-status { color: #e1efda; }
-.slot-button:disabled { border-color: #e9ece8; color: #98a19b; background: #eff1ee; cursor: not-allowed; }
-.slot-button:disabled .slot-price, .slot-button:disabled .slot-status { color: #9ba49d; }
+.booking-summary, .review-card, .review-summary { border: 1px solid #e4e9e2; border-radius: 8px; background: #fff; }
 .selection-error { min-height: 18px; margin-top: 11px; color: var(--danger); font-size: 10px; }
-.schedule-card-footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 7px; padding-top: 17px; border-top: 1px solid #edf0eb; }
-.selection-hint { color: #808b84; font-size: 10px; line-height: 1.5; }
 .booking-summary { position: sticky; top: 18px; overflow: hidden; padding: 24px; color: #fff; background: var(--ink); }
 .summary-label { display: flex; align-items: center; gap: 8px; color: #c0d0c3; font-size: 9px; font-weight: 800; letter-spacing: .12em; }
-.summary-icon { color: var(--green); font-size: 19px; }
 .booking-summary h2 { margin: 25px 0 4px; font: 700 29px/1.05 "Manrope", sans-serif; letter-spacing: -.045em; }
-.summary-date { margin: 0; color: #a9b9ae; font-size: 11px; }
 .summary-divider { margin: 21px 0 8px; border-top: 1px solid #38514a; }
 .summary-line { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; color: #adbbb2; font-size: 11px; }
 .summary-line strong { color: #fff; font-size: 11px; }
 .summary-total { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 7px; padding: 15px 0; border-top: 1px solid #38514a; color: #dce7dc; font-size: 11px; }
 .summary-total strong { color: var(--green); font: 700 20px "Manrope", sans-serif; }
 .summary-caption { margin: -4px 0 15px; color: #98aaa0; font-size: 9px; line-height: 1.5; }
-.summary-rule { display: flex; gap: 8px; padding: 11px; border: 1px solid #3c574c; border-radius: 5px; color: #b7c8bb; background: #183831; }
-.summary-rule > span { width: 15px; height: 15px; flex: 0 0 auto; display: grid; place-items: center; border: 1px solid #7d9b69; border-radius: 50%; color: var(--green); font: 10px Georgia, serif; }
-.summary-rule p { margin: 0; font-size: 9px; line-height: 1.5; }
 
 .review-layout { display: grid; grid-template-columns: minmax(0, 1fr) 365px; align-items: start; gap: 20px; }
 .review-card, .review-summary { padding: 25px; }
@@ -300,10 +266,6 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   .filter-field:first-of-type { border-left: 0; padding-left: 0; }
   .button--search { width: 100%; }
   .court-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .schedule-layout { grid-template-columns: minmax(0, 1fr) 270px; gap: 14px; }
-  .schedule-card { padding: 18px; }
-  .slot-grid { gap: 7px; }
-  .slot-button { padding: 8px; }
   .booking-summary { padding: 20px; }
 }
 
@@ -364,25 +326,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   .page-heading .eyebrow { margin-bottom: 9px; font-size: 8px; }
   .page-heading h1 { font-size: 29px; }
   .page-subtitle { max-width: 290px; font-size: 10px; line-height: 1.6; }
-  .page-heading--schedule > .button { width: 40px; min-width: 40px; min-height: 40px; padding: 0; font-size: 16px; }
   .desktop-only { display: none; }
-  .schedule-layout, .review-layout { grid-template-columns: 1fr; }
-  .schedule-card { padding: 14px; }
-  .schedule-card-header { align-items: flex-start; }
-  .schedule-card-header .eyebrow { font-size: 8px; }
-  .schedule-card-header h2 { font-size: 18px; }
-  .date-picker input { width: 136px; min-width: 0; padding: 9px 6px; font-size: 9px; }
-  .date-picker button { width: 31px; }
-  .schedule-toolbar { align-items: flex-start; flex-direction: column; gap: 10px; margin: 14px 0 12px; padding: 11px 0; }
-  .selected-date { font-size: 11px; }
-  .slot-legend { gap: 10px; font-size: 8px; }
-  .slot-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-  .slot-button { min-height: 69px; padding: 7px 6px; }
-  .slot-time { font-size: 11px; }
-  .slot-price { font-size: 9px; }
-  .slot-status { font-size: 7px; }
-  .schedule-card-footer { align-items: stretch; flex-direction: column; }
-  .schedule-card-footer .button { width: 100%; }
+  .review-layout { grid-template-columns: 1fr; }
   .booking-summary { position: static; order: -1; padding: 16px; }
   .booking-summary h2 { margin-top: 14px; font-size: 22px; }
   .booking-summary h2 br { display: none; }
@@ -391,8 +336,6 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   .summary-total { margin-top: 0; padding: 10px 0; }
   .summary-total strong { font-size: 17px; }
   .summary-caption { margin-bottom: 10px; }
-  .summary-rule { padding: 8px; }
-  .summary-rule p { font-size: 8px; }
   .review-card, .review-summary { padding: 18px; }
   .review-card-heading h2 { font-size: 18px; }
   .review-summary .button { min-height: 46px; }
@@ -1294,59 +1237,6 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .choice-btn {
     font-size: 14px;
     height: 46px;
-}
-
-/* Sibling courts switch pills trong trang Schedule */
-.sibling-switch-box {
-    margin-top: 14px;
-    padding: 12px 16px;
-    background: #f2f6ed;
-    border: 1px solid #dfe9d8;
-    border-radius: 10px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-
-.sibling-switch-label {
-    font-size: 12.5px;
-    color: var(--ink-soft);
-}
-
-.sibling-switch-label strong {
-    color: var(--forest);
-}
-
-.sibling-switch-pills {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-}
-
-.sibling-pill {
-    display: inline-flex;
-    align-items: center;
-    padding: 6px 14px;
-    background: #fff;
-    border: 1px solid var(--line);
-    border-radius: 20px;
-    font-size: 12.5px;
-    font-weight: 600;
-    color: var(--ink);
-    transition: all .15s ease;
-}
-
-.sibling-pill:hover {
-    border-color: #85a43c;
-    color: var(--green-dark);
-    background: #fcfdfa;
-}
-
-.sibling-pill--active {
-    background: var(--forest);
-    border-color: var(--forest);
-    color: #fff !important;
-    font-weight: 700;
 }
 
 /* ==========================================================

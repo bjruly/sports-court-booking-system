@@ -4,6 +4,14 @@
 @{
     ViewData["Title"] = "Xem lại lịch đặt";
     var culture = CultureInfo.GetCultureInfo("vi-VN");
+    var holdMinutes = SportsCourtBooking.Domain.Entities.Booking.PendingExpirationMinutes;
+    // Quay lại lịch vẫn giữ các giờ đang chọn để khách chỉnh tiếp thay vì chọn lại từ đầu.
+    var scheduleUrl = Url.Action("Schedule", "Home", new
+    {
+        id = Model.Court.Id,
+        date = Model.PlayDate.ToString("yyyy-MM-dd"),
+        selectedHours = Model.Slots.Select(slot => slot.StartHour).ToArray()
+    });
 }
 
 <section class="page-section">
@@ -11,7 +19,7 @@
         <nav class="breadcrumbs" aria-label="Đường dẫn">
             <a asp-controller="Home" asp-action="Index">Tìm sân</a>
             <span aria-hidden="true">/</span>
-            <a asp-controller="Home" asp-action="Schedule" asp-route-id="@Model.Court.Id" asp-route-date="@Model.PlayDate.ToString("yyyy-MM-dd")">Lịch sân</a>
+            <a href="@scheduleUrl">Lịch sân</a>
             <span aria-hidden="true">/</span>
             <span>Xem lại</span>
         </nav>
@@ -47,7 +55,7 @@
                         </div>
                     }
                 </div>
-                <a class="text-link" asp-controller="Home" asp-action="Schedule" asp-route-id="@Model.Court.Id" asp-route-date="@Model.PlayDate.ToString("yyyy-MM-dd")">← Chỉnh khung giờ</a>
+                <a class="text-link" href="@scheduleUrl">← Chỉnh khung giờ</a>
             </section>
 
             <aside class="review-summary">
@@ -80,7 +88,7 @@
                 {
                     <div class="notice notice--info">
                         <span class="notice-symbol" aria-hidden="true">i</span>
-                        <span>Đơn đặt sân sẽ được tạo ở trạng thái chờ xác nhận. Khung giờ được kiểm tra lại ngay khi bạn bấm xác nhận.</span>
+                        <span>Sau khi bạn xác nhận, giờ chơi được giữ @holdMinutes phút để thanh toán. Quá thời gian này, đơn tự hết hạn.</span>
                     </div>
                     <form asp-controller="Home" asp-action="ConfirmBooking" method="post">
                         <input type="hidden" name="id" value="@Model.Court.Id" />
@@ -101,7 +109,7 @@
                 {
                     <div class="notice notice--info">
                         <span class="notice-symbol" aria-hidden="true">i</span>
-                        <span>Bạn cần đăng nhập để tiếp tục. Các khung giờ sẽ được kiểm tra lại khi bạn xác nhận đặt sân.</span>
+                        <span>Giờ chơi chưa được giữ. Sau khi bạn đăng nhập và xác nhận, hệ thống giữ chỗ @holdMinutes phút để thanh toán.</span>
                     </div>
                     <a class="button button--primary button--full" asp-controller="Home" asp-action="Login" asp-route-returnUrl="@Model.ReturnUrl">
                         Đăng nhập để tiếp tục <span aria-hidden="true">→</span>

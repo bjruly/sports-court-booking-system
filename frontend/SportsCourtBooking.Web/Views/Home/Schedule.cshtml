@@ -1,27 +1,72 @@
 @using System.Globalization
+@using SportsCourtBooking.Application.Common
 @using SportsCourtBooking.Application.Rules
 @model CourtScheduleViewModel
 
 @{
-    ViewData["Title"] = "Lịch sân";
+    ViewData["Title"] = "Chọn giờ chơi";
     var culture = CultureInfo.GetCultureInfo("vi-VN");
+    var today = VietnamClock.Today;
+    var dateValue = Model.PlayDate.ToString("yyyy-MM-dd");
+    var hasAvailableSlot = Model.Slots.Any(slot => slot.IsAvailable);
+    var hasPeak = Model.Court.PeakSurcharge > 0;
+    var nextDate = Model.PlayDate.AddDays(1);
+    var holdMinutes = SportsCourtBooking.Domain.Entities.Booking.PendingExpirationMinutes;
+
+    // Dải 7 ngày bắt đầu từ hôm nay; ngày xa hơn thì dời dải để ngày đang xem luôn nằm trong đó.
+    var firstDay = Model.PlayDate <= today.AddDays(6) ? today : Model.PlayDate.AddDays(-3);
+    var days = Enumerable.Range(0, 7).Select(offset => firstDay.AddDays(offset)).ToArray();
+
+    var periods = new[]
+    {
+        (Name: "Sáng", From: BookingRules.OpeningHour, To: 12),
+        (Name: "Chiều", From: 12, To: 18),
+        (Name: "Tối", From: 18, To: BookingRules.ClosingHour)
+    };
+
+    // Vạch sân đúng theo môn, dùng làm nền cho ô hiển thị giờ đã chọn.
+    var courtLines = Model.Court.Sport switch
+    {
+        var sport when sport.Contains("Bóng", StringComparison.OrdinalIgnoreCase) =>
+            "M1 1H267V121H1ZM134 1V121M1 26H41V96H1M267 26H227V96H267M1 45H15V77H1M267 45H253V77H267M158 61a24 24 0 1 1-48 0a24 24 0 1 1 48 0",
+        var sport when sport.Contains("Tennis", StringComparison.OrdinalIgnoreCase) =>
+            "M1 1H267V121H1ZM1 16H267M1 106H267M134 1V121M62 16V106M206 16V106M62 61H206",
+        var sport when sport.Contains("Pickleball", StringComparison.OrdinalIgnoreCase) =>
+            "M1 1H267V121H1ZM134 1V121M91 1V121M177 1V121M1 61H91M177 61H267",
+        _ => "M1 1H267V121H1ZM1 10H267M1 112H267M134 1V121M94 1V121M174 1V121M16 1V121M252 1V121M1 61H94M174 61H267"
+    };
+
+    string ShortDay(DateOnly date) => date.DayOfWeek == DayOfWeek.Sunday ? "CN" : $"T{(int)date.DayOfWeek + 1}";
+    string? ScheduleUrl(int courtId, DateOnly date) => Url.Action("Schedule", "Home", new
+    {
+        id = courtId,
+        date = date.ToString("yyyy-MM-dd"),
+        selectedHours = Model.SelectedHours
+    });
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/schedule.css" asp-append-version="true" />
 }
 
 <section class="page-section">
     <div class="shell">
         <nav class="breadcrumbs" aria-label="Đường dẫn">
-            <a asp-controller="Home" asp-action="Index">Tìm sân</a>
+            <a asp-controller="Home" asp-action="Index" asp-route-date="@dateValue">Tìm sân</a>
             <span aria-hidden="true">/</span>
-            <span>@Model.Court.FacilityName</span>
+            <a href="@Url.Action("CourtDetails", "Home", new { id = Model.Court.Id, date = dateValue, selectedHours = Model.SelectedHours })">@Model.Court.FacilityName</a>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page">Chọn giờ</span>
         </nav>
 
-        <div class="page-heading page-heading--schedule">
+        <div class="page-heading sch-heading">
             <div>
-                <p class="eyebrow eyebrow--dark"><span class="eyebrow-line"></span> @Model.Court.Sport.ToUpperInvariant() · @Model.Court.District.ToUpperInvariant()</p>
                 <h1>@Model.Court.FacilityName</h1>
-                <p class="page-subtitle">@Model.Court.CourtName <span>·</span> @Model.Court.City <span>·</span> Mở cửa @Model.Court.OpeningHours</p>
+                <p class="page-subtitle">@Model.Court.Sport <span>·</span> @Model.Court.District, @Model.Court.City <span>·</span> Mở cửa @Model.Court.OpeningHours</p>
             </div>
-            <a class="button button--outline" asp-controller="Home" asp-action="Index">← <span class="desktop-only">Tất cả sân</span></a>
+            <a class="button button--outline" asp-controller="Home" asp-action="Index" asp-route-date="@dateValue" aria-label="Tất cả sân">
+                <svg class="icon" aria-hidden="true"><use href="#i-arrow-left"></use></svg><span class="desktop-only">Tất cả sân</span>
+            </a>
         </div>
 
         @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
@@ -32,182 +77,149 @@
             </div>
         }
 
-        <div class="schedule-layout">
-            <section class="schedule-card" aria-labelledby="schedule-title">
-                <div class="schedule-card-header">
-                    <div>
-                        <p class="eyebrow eyebrow--dark"><span class="eyebrow-line"></span> CHỌN LỊCH CỦA BẠN</p>
+        <div class="sch">
+            <div class="sch-layout @(hasAvailableSlot ? "" : "sch-layout--full")">
+                <section class="sch-card" aria-labelledby="schedule-title">
+                    <div class="sch-head">
                         <h2 id="schedule-title">Chọn giờ chơi</h2>
+                        <form class="sch-date" id="dateForm" asp-controller="Home" asp-action="Schedule" method="get">
+                            <input type="hidden" name="id" value="@Model.Court.Id" />
+                            <label for="playDate">Ngày khác</label>
+                            <input id="playDate" type="date" name="date" value="@dateValue"
+                                   min="@today.ToString("yyyy-MM-dd")" required autocomplete="off" aria-describedby="dateStatus" />
+                            <button class="button button--small button--dark" type="submit">Xem</button>
+                        </form>
                     </div>
-                    <form class="date-picker" asp-controller="Home" asp-action="Schedule" method="get">
-                        <input type="hidden" name="id" value="@Model.Court.Id" />
-                        <label class="sr-only" for="playDate">Ngày chơi</label>
-                        <input id="playDate" type="date" name="date" value="@Model.PlayDate.ToString("yyyy-MM-dd")" />
-                        <button type="submit" aria-label="Xem ngày đã chọn">↗</button>
-                    </form>
-                </div>
 
-                @if (Model.SiblingCourts.Count > 1)
-                {
-                    <div class="sibling-switch-box">
-                        <span class="sibling-switch-label">Đang xem: <strong>@Model.Court.CourtName</strong> · Chuyển đổi sân:</span>
-                        <div class="sibling-switch-pills">
-                            @for (int i = 0; i < Model.SiblingCourts.Count; i++)
-                            {
-                                var sib = Model.SiblingCourts[i];
-                                var isCurrent = sib.Id == Model.Court.Id;
-                                <a class="sibling-pill @(isCurrent ? "sibling-pill--active" : "")"
-                                   asp-controller="Home"
-                                   asp-action="Schedule"
-                                   asp-route-id="@sib.Id"
-                                   asp-route-date="@Model.PlayDate.ToString("yyyy-MM-dd")">
-                                    Sân @(i + 1): @sib.CourtName
-                                    @(isCurrent ? " ✓" : "")
-                                </a>
-                            }
-                        </div>
-                    </div>
-                }
-
-                <div class="schedule-toolbar">
-                    <span class="selected-date">@Model.PlayDate.ToString("dddd, dd/MM/yyyy", culture)</span>
-                    <div class="slot-legend" aria-label="Chú giải trạng thái">
-                        <span><i class="legend-dot legend-dot--available"></i>Còn trống</span>
-                        <span><i class="legend-dot legend-dot--busy"></i>Đã có người đặt</span>
-                        <span><i class="legend-dot legend-dot--selected"></i>Đã chọn</span>
-                    </div>
-                </div>
-
-                <form id="slotSelectionForm" asp-controller="Home" asp-action="Review" method="get">
-                    <input type="hidden" name="id" value="@Model.Court.Id" />
-                    <input type="hidden" name="date" value="@Model.PlayDate.ToString("yyyy-MM-dd")" />
-                    <div class="slot-grid" aria-label="Các khung giờ trong ngày">
-                        @foreach (var slot in Model.Slots)
+                    <nav class="sch-days" aria-label="Chọn ngày chơi">
+                        @foreach (var day in days)
                         {
-                            var endHour = slot.StartHour + 1;
-                            <button class="slot-button"
-                                    type="button"
-                                    data-hour="@slot.StartHour"
-                                    data-price="@slot.Price.ToString(CultureInfo.InvariantCulture)"
-                                    data-available="@slot.IsAvailable.ToString().ToLowerInvariant()"
-                                    aria-pressed="false"
-                                    aria-label="@($"{slot.StartHour:00}:00 đến {endHour:00}:00, {slot.Price.ToString("N0", culture)} đồng, {slot.StatusLabel}")"
-                                    disabled="@(!slot.IsAvailable)">
-                                <span class="slot-time">@($"{slot.StartHour:00}:00")</span>
-                                <span class="slot-price">@slot.Price.ToString("N0", culture)₫</span>
-                                <span class="slot-status">@slot.StatusLabel</span>
-                            </button>
+                            <a class="sch-day" data-keep-hours href="@ScheduleUrl(Model.Court.Id, day)"
+                               aria-label="@(day == today ? "Hôm nay, " : "")@day.ToString("dddd, dd/MM/yyyy", culture)"
+                               aria-current="@(day == Model.PlayDate ? "date" : null)">
+                                <span>@(day == today ? "Nay" : ShortDay(day))</span>
+                                <strong>@day.ToString("dd/MM", CultureInfo.InvariantCulture)</strong>
+                            </a>
                         }
-                    </div>
+                    </nav>
+                    <p class="sch-date-status" id="dateStatus" role="status"></p>
 
-                    <div class="selection-error" id="selectionError" role="status" aria-live="polite"></div>
-                    <div class="schedule-card-footer">
-                        <span class="selection-hint">Chọn tối đa 4 giờ liên tiếp trên cùng sân/ngày.</span>
-                        <button class="button button--primary" id="continueButton" type="submit" disabled>
-                            Xem lại lịch đặt <span aria-hidden="true">→</span>
+                    @if (Model.Courts.Count > 1)
+                    {
+                        <nav class="sch-courts" aria-label="Chọn sân">
+                            <div class="sch-court sch-court--axis" aria-hidden="true">
+                                <strong>Sân</strong>
+                                <span class="sch-court-hours">
+                                    @foreach (var hour in new[] { 6, 10, 14, 18 })
+                                    {
+                                        <span>@($"{hour:00}:00")</span>
+                                    }
+                                </span>
+                            </div>
+                            <div class="sch-court-list">
+                                @foreach (var item in Model.Courts)
+                                {
+                                    var freeLabel = item.FreeHours.Length == 0 ? "Hết giờ trống" : $"Còn {item.FreeHours.Length} giờ trống";
+                                    <a class="sch-court" data-keep-hours data-free="@string.Join(",", item.FreeHours)" data-label="@freeLabel"
+                                       href="@ScheduleUrl(item.CourtId, Model.PlayDate)" aria-current="@(item.CourtId == Model.Court.Id ? "true" : null)">
+                                        <strong>@item.CourtName</strong>
+                                        <span class="sch-court-strip" aria-hidden="true">
+                                            @foreach (var slot in Model.Slots)
+                                            {
+                                                <i class="@(item.FreeHours.Contains(slot.StartHour) ? "is-free" : "")" data-hour="@slot.StartHour"></i>
+                                            }
+                                        </span>
+                                        <span class="sch-court-status">@freeLabel</span>
+                                    </a>
+                                }
+                            </div>
+                        </nav>
+                    }
+
+                    @if (!hasAvailableSlot)
+                    {
+                        <div class="sch-empty" role="status">
+                            <h3>@Model.Court.CourtName đã hết giờ trống</h3>
+                            <p>@Model.PlayDate.ToString("dddd, dd/MM/yyyy", culture) không còn giờ nào.@(Model.Courts.Any(item => item.FreeHours.Length > 0) ? " Chọn sân khác còn trống ở trên hoặc xem ngày kế tiếp." : " Thử xem ngày kế tiếp.")</p>
+                            <a class="button button--primary" href="@ScheduleUrl(Model.Court.Id, nextDate)">Xem ngày @nextDate.ToString("dd/MM", CultureInfo.InvariantCulture)</a>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="sch-legend" role="group" aria-label="Chú giải">
+                            <span><i class="swatch"></i>Còn trống</span>
+                            @if (hasPeak)
+                            {
+                                <span><i class="swatch swatch--peak"></i>Cao điểm, +@Model.Court.PeakSurcharge.ToString("N0", culture)₫/giờ</span>
+                            }
+                            <span><i class="swatch swatch--busy"></i>Đã đặt</span>
+                            @if (Model.Slots.Any(slot => slot.IsPast))
+                            {
+                                <span><i class="swatch swatch--past"></i>Đã qua</span>
+                            }
+                            <button class="sch-clear" id="clearSelection" type="button" hidden>Bỏ chọn</button>
+                        </div>
+
+                        <form id="slotSelectionForm" asp-controller="Home" asp-action="Review" method="get">
+                            <input type="hidden" name="id" value="@Model.Court.Id" />
+                            <input type="hidden" name="date" value="@dateValue" />
+                            @foreach (var period in periods)
+                            {
+                                <div class="sch-period" role="group" aria-label="@($"{period.Name}, {period.From:00}:00 đến {period.To:00}:00")">
+                                    <h3>@period.Name <span>@($"{period.From:00}:00 – {period.To:00}:00")</span></h3>
+                                    <div class="sch-slots">
+                                        @foreach (var slot in Model.Slots.Where(slot => slot.StartHour >= period.From && slot.StartHour < period.To))
+                                        {
+                                            var endHour = slot.StartHour + 1;
+                                            var isPeak = hasPeak && slot.StartHour >= Model.Court.PeakStartHour;
+                                            <button class="slot @(isPeak ? "slot--peak" : "") @(slot.IsPast ? "slot--past" : "")"
+                                                    type="button"
+                                                    data-hour="@slot.StartHour"
+                                                    data-price="@slot.Price.ToString(CultureInfo.InvariantCulture)"
+                                                    data-peak="@isPeak.ToString().ToLowerInvariant()"
+                                                    data-selected="@Model.SelectedHours.Contains(slot.StartHour).ToString().ToLowerInvariant()"
+                                                    aria-pressed="false"
+                                                    aria-label="@($"{slot.StartHour:00}:00 đến {endHour:00}:00, {slot.Price.ToString("N0", culture)} đồng{(isPeak ? ", giờ cao điểm" : "")}, {slot.StatusLabel}")"
+                                                    disabled="@(!slot.IsAvailable)">
+                                                <span class="slot-hour">@($"{slot.StartHour:00}:00")<small>@($"–{endHour:00}:00")</small></span>
+                                                <span class="slot-note">@(slot.IsAvailable ? $"{slot.Price.ToString("N0", culture)}₫" : slot.IsPast ? "Đã qua" : "Đã đặt")</span>
+                                            </button>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        </form>
+                        <p class="sch-rules">Chọn tối đa @BookingRules.MaxSlotsPerBooking giờ liền nhau. Giờ chưa được giữ ở bước này: sau khi bạn đăng nhập và xác nhận, hệ thống giữ chỗ @holdMinutes phút để thanh toán.</p>
+                    }
+                </section>
+
+                @if (hasAvailableSlot)
+                {
+                    <aside class="sch-summary" id="summary" aria-label="Lịch của bạn">
+                        <div class="sch-score">
+                            <svg viewBox="0 0 268 122" aria-hidden="true"><path d="@courtLines" /></svg>
+                            <p class="sch-score-time" id="selectedRange">Chưa chọn giờ</p>
+                            <p class="sch-score-note" id="selectedDuration">Bấm vào giờ trống để bắt đầu</p>
+                        </div>
+                        <dl class="sch-facts">
+                            <div><dt>Sân</dt><dd>@Model.Court.CourtName</dd></div>
+                            <div><dt>Ngày</dt><dd>@Model.PlayDate.ToString("dddd, dd/MM/yyyy", culture)</dd></div>
+                            <div id="peakLine" hidden><dt>Gồm phụ thu cao điểm</dt><dd id="peakTotal"></dd></div>
+                        </dl>
+                        <p class="sch-total"><span>Tạm tính</span><strong id="selectedTotal">0₫</strong></p>
+                        <p class="sch-message" id="selectionMessage" role="status"></p>
+                        <button class="button button--primary sch-continue" type="submit" form="slotSelectionForm">
+                            Xem lại lịch đặt <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
                         </button>
-                    </div>
-                </form>
-            </section>
-
-            <aside class="booking-summary">
-                <div class="summary-label"><span class="summary-icon" aria-hidden="true">✳</span> LỊCH CỦA BẠN</div>
-                <h2>Sẵn sàng<br />ra sân?</h2>
-                <p class="summary-date">@Model.PlayDate.ToString("dd.MM.yyyy")</p>
-                <div class="summary-divider"></div>
-                <div class="summary-line"><span>Khung giờ</span><strong id="selectedCount">Chưa chọn</strong></div>
-                <div class="summary-line"><span>Thời lượng</span><strong id="selectedDuration">—</strong></div>
-                <div class="summary-total"><span>Tạm tính</span><strong id="selectedTotal">0₫</strong></div>
-                @if (Model.Court.PeakSurcharge > 0)
-                {
-                    <p class="summary-caption">Giá đã gồm phụ thu @Model.Court.PeakSurcharge.ToString("N0", culture)₫/giờ từ @Model.Court.PeakStartHour:00.</p>
+                        <p class="sr-only" id="selectionLive" aria-live="polite"></p>
+                    </aside>
                 }
-                else
-                {
-                    <p class="summary-caption">Sân không áp dụng phụ thu giờ cao điểm.</p>
-                }
-                <div class="summary-rule"><span>i</span><p>Giờ chỉ được giữ sau khi bạn đăng nhập và xác nhận đặt sân ở bước tiếp theo.</p></div>
-            </aside>
+            </div>
         </div>
     </div>
 </section>
 
 @section Scripts {
-    <script>
-        (() => {
-            const form = document.getElementById("slotSelectionForm");
-            const buttons = Array.from(form.querySelectorAll(".slot-button"));
-            const error = document.getElementById("selectionError");
-            const continueButton = document.getElementById("continueButton");
-            const selectedCount = document.getElementById("selectedCount");
-            const selectedDuration = document.getElementById("selectedDuration");
-            const selectedTotal = document.getElementById("selectedTotal");
-            const selected = new Map();
-            const formatter = new Intl.NumberFormat("vi-VN");
-
-            function renderSelection() {
-                const hours = Array.from(selected.keys()).sort((a, b) => a - b);
-                const total = Array.from(selected.values()).reduce((sum, price) => sum + price, 0);
-
-                buttons.forEach(button => {
-                    const isSelected = selected.has(Number(button.dataset.hour));
-                    button.classList.toggle("is-selected", isSelected);
-                    button.setAttribute("aria-pressed", String(isSelected));
-                });
-
-                selectedCount.textContent = hours.length === 0 ? "Chưa chọn" : `${hours.length} khung`;
-                selectedDuration.textContent = hours.length === 0 ? "—" : `${hours.length} giờ`;
-                selectedTotal.textContent = `${formatter.format(total)}₫`;
-                continueButton.disabled = hours.length === 0;
-            }
-
-            buttons.forEach(button => {
-                button.addEventListener("click", () => {
-                    const hour = Number(button.dataset.hour);
-                    error.textContent = "";
-
-                    if (selected.has(hour)) {
-                        const hours = Array.from(selected.keys()).sort((a, b) => a - b);
-                        if (hours.length > 1 && hour !== hours[0] && hour !== hours[hours.length - 1]) {
-                            error.textContent = "Hãy bỏ khung đầu hoặc cuối để giữ các giờ liên tiếp.";
-                            return;
-                        }
-                        selected.delete(hour);
-                    } else {
-                        const hours = Array.from(selected.keys()).sort((a, b) => a - b);
-                        const isAdjacent = hours.length === 0 || hour === hours[0] - 1 || hour === hours[hours.length - 1] + 1;
-                        if (!isAdjacent) {
-                            error.textContent = "Vui lòng chọn các khung giờ liền nhau.";
-                            return;
-                        }
-                        if (hours.length === 4) {
-                            error.textContent = "Mỗi booking tối đa 4 khung giờ.";
-                            return;
-                        }
-                        selected.set(hour, Number(button.dataset.price));
-                    }
-
-                    renderSelection();
-                });
-            });
-
-            form.addEventListener("submit", event => {
-                const hours = Array.from(selected.keys()).sort((a, b) => a - b);
-                if (hours.length === 0) {
-                    event.preventDefault();
-                    error.textContent = "Chọn ít nhất một khung giờ còn trống.";
-                    return;
-                }
-
-                form.querySelectorAll('input[name="selectedHours"]').forEach(input => input.remove());
-                hours.forEach(hour => {
-                    const input = document.createElement("input");
-                    input.type = "hidden";
-                    input.name = "selectedHours";
-                    input.value = String(hour);
-                    form.appendChild(input);
-                });
-            });
-        })();
-    </script>
+    <script>window.scheduleRules = { maxHours: @BookingRules.MaxSlotsPerBooking, peakSurcharge: @Model.Court.PeakSurcharge.ToString(CultureInfo.InvariantCulture) };</script>
+    <script src="~/js/schedule.js" asp-append-version="true"></script>
 }

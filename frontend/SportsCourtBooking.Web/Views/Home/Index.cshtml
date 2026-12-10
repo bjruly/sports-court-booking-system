@@ -157,8 +157,8 @@
                 @foreach (var court in Model.Courts)
                 {
                     <article class="court-card reveal">
-                        <a class="court-card-link" asp-controller="Home" asp-action="CourtDetails"
-                           asp-route-id="@court.Id" asp-route-date="@Model.PlayDate.ToString("yyyy-MM-dd")"
+                        <a class="court-card-link"
+                           href="@Url.Action("CourtDetails", "Home", new { id = court.Id, date = Model.PlayDate.ToString("yyyy-MM-dd"), selectedHours = Model.SelectedHours })"
                            aria-label="@($"Xem chi tiết {court.CourtName}")">
                             <div class="court-visual @court.VisualClass" aria-hidden="true">
                                 <span class="visual-tag">@GetSportIcon(court.Sport) @GetSportDisplayName(court.Sport)</span>

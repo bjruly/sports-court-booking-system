@@ -38,6 +38,10 @@
 
             <form class="date-picker-bar" asp-controller="Home" asp-action="CourtDetails" method="get">
                 <input type="hidden" name="id" value="@Model.Court.Id" />
+                @foreach (var hour in Model.SelectedHours)
+                {
+                    <input type="hidden" name="selectedHours" value="@hour" />
+                }
                 <label for="playDateInput"><strong>Ngày chơi:</strong></label>
                 <input id="playDateInput" type="date" name="date" value="@Model.PlayDate.ToString("yyyy-MM-dd")" onchange="this.form.submit()" />
                 <button type="submit" class="button button--small button--dark">Xem ngày</button>
@@ -77,10 +81,7 @@
                             }
                         </div>
                         <a class="button button--primary button--full choice-btn"
-                           asp-controller="Home"
-                           asp-action="Schedule"
-                           asp-route-id="@c.Id"
-                           asp-route-date="@Model.PlayDate.ToString("yyyy-MM-dd")">
+                           href="@Url.Action("Schedule", "Home", new { id = c.Id, date = Model.PlayDate.ToString("yyyy-MM-dd"), selectedHours = Model.SelectedHours })">
                             Đặt Sân @courtNumber ngay <span aria-hidden="true">→</span>
                         </a>
                     </article>

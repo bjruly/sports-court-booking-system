@@ -153,8 +153,9 @@ public class HomeController : Controller
         .Select(booking => booking.CourtId)
         .ToHashSet();
 
+    // Một thẻ là cả cơ sở: chỉ ẩn khi mọi sân của cơ sở đều bận trong khung giờ đang tìm.
     courts = courts.Where(court =>
-        !busyCourtIds.Contains(court.Id)
+        court.CourtIds.Any(courtId => !busyCourtIds.Contains(courtId))
     );
     }
 
@@ -178,6 +179,9 @@ public class HomeController : Controller
         PlayDate = date ?? VietnamClock.Today.AddDays(1),
         StartHour = startHour,
         EndHour = endHour,
+        SelectedHours = startHour.HasValue && endHour.HasValue
+            ? Enumerable.Range(startHour.Value, endHour.Value - startHour.Value).ToArray()
+            : [],
         Dashboard = await BuildDashboardAsync(),
         MinPrice = minPrice,
         MaxPrice = maxPrice,
@@ -188,8 +192,26 @@ public class HomeController : Controller
     return View(viewModel);
     }
 
-    public async Task<IActionResult> Schedule(int id, DateOnly? date)
+    public async Task<IActionResult> Schedule(int id, DateOnly? date, int[]? selectedHours)
     {
+        var now = VietnamClock.Now;
+        var today = DateOnly.FromDateTime(now);
+        if (date < today)
+        {
+            // Ngày đã qua không còn giờ nào để đặt: chuyển sang ngày gần nhất còn nhận đặt.
+            var nearestDate = BookingRules.IsSlotInPast(today, BookingRules.ClosingHour - 1, now)
+                ? today.AddDays(1)
+                : today;
+            TempData["ErrorMessage"] =
+                $"Ngày {date:dd/MM/yyyy} đã qua. Đang hiển thị lịch ngày {nearestDate:dd/MM/yyyy}.";
+            return RedirectToAction(nameof(Schedule), new
+            {
+                id,
+                date = nearestDate.ToString("yyyy-MM-dd"),
+                selectedHours
+            });
+        }
+
         var allCourts = await LoadCourtCardsFromDbAsync(homeCatalogOnly: false);
         var court = allCourts.SingleOrDefault(item => item.Id == id);
         if (court is null)
@@ -198,13 +220,12 @@ public class HomeController : Controller
             return RedirectToAction(nameof(Index));
         }
 
-        var siblingCourts = allCourts
-            .Where(item => item.Sport == court.Sport && item.District == court.District)
-            .OrderBy(item => item.Id)
-            .ToArray();
-
-        var playDate = date ?? VietnamClock.Today.AddDays(1);
-        var schedule = await CreateScheduleFromDbAsync(court, playDate, siblingCourts);
+        var playDate = date ?? today.AddDays(1);
+        var dateError = date is null && Request.Query.ContainsKey("date")
+            ? $"Ngày chơi không hợp lệ. Đang hiển thị lịch ngày {playDate:dd/MM/yyyy}."
+            : null;
+        var schedule = await CreateScheduleFromDbAsync(
+            court, playDate, FindSiblingCourts(allCourts, court), selectedHours, dateError);
 
         // Thông báo thành công/lỗi sau khi đặt sân (TempData) được _Layout hiển thị chung cho mọi trang.
         return View(schedule);
@@ -213,7 +234,8 @@ public class HomeController : Controller
     [HttpGet]
     public async Task<IActionResult> CourtDetails(
         int id,
-        DateOnly? date)
+        DateOnly? date,
+        int[]? selectedHours)
     {
         if (!ModelState.IsValid)
         {
@@ -246,7 +268,7 @@ public class HomeController : Controller
         else
         {
             siblingCourts = allActiveCourts
-                .Where(c => c.CourtTypeId == court.CourtTypeId && c.District == court.District)
+                .Where(c => !c.FacilityId.HasValue && c.CourtTypeId == court.CourtTypeId && c.District == court.District)
                 .OrderBy(c => c.Id)
                 .ToList();
         }
@@ -259,7 +281,12 @@ public class HomeController : Controller
             if (activeSibling != null)
             {
                 TempData["InfoMessage"] = $"Sân '{court.Name}' hiện đang bảo trì hoặc tạm ngưng hoạt động. Hệ thống đã tự động chuyển sang sân đang hoạt động cùng cơ sở.";
-                return RedirectToAction(nameof(CourtDetails), new { id = activeSibling.Id, date = date?.ToString("yyyy-MM-dd") });
+                return RedirectToAction(nameof(CourtDetails), new
+                {
+                    id = activeSibling.Id,
+                    date = date?.ToString("yyyy-MM-dd"),
+                    selectedHours
+                });
             }
 
             // Nếu toàn bộ sân của cơ sở đều bảo trì / tạm ngưng, quay về trang chủ
@@ -276,7 +303,8 @@ public class HomeController : Controller
         {
             Court = court,
             PlayDate = date ?? VietnamClock.Today.AddDays(1),
-            AvailableCourts = siblingCourts
+            AvailableCourts = siblingCourts,
+            SelectedHours = selectedHours ?? []
         };
 
         return View(viewModel);
@@ -297,9 +325,20 @@ public class HomeController : Controller
         }
 
         var playDate = date ?? VietnamClock.Today.AddDays(1);
-        var schedule = await CreateScheduleFromDbAsync(court, playDate);
+        if (playDate < VietnamClock.Today)
+        {
+            // Schedule tự chuyển sang ngày còn nhận đặt và báo cho khách.
+            return RedirectToAction(nameof(Schedule), new
+            {
+                id,
+                date = playDate.ToString("yyyy-MM-dd"),
+                selectedHours
+            });
+        }
 
         var hasValidHours = BookingRules.TryNormalizeHours(selectedHours, out var hours, out var hoursError);
+        var schedule = await CreateScheduleFromDbAsync(
+            court, playDate, FindSiblingCourts(allCourts, court), selectedHours, hoursError);
         var selectedSlots = hasValidHours
             ? schedule.Slots.Where(slot => hours.Contains(slot.StartHour)).ToArray()
             : Array.Empty<CourtSlotViewModel>();
@@ -309,15 +348,7 @@ public class HomeController : Controller
 
         if (!areAvailable)
         {
-            schedule = new CourtScheduleViewModel
-            {
-                Court = court,
-                PlayDate = playDate,
-                Slots = schedule.Slots,
-                ErrorMessage = hoursError
-                    ?? "Khung giờ bạn chọn đã có người đặt hoặc đã qua. Vui lòng chọn lại."
-            };
-
+            // schedule đã giữ các giờ còn trống và nêu rõ giờ nào không còn đặt được.
             return View("Schedule", schedule);
         }
 
@@ -407,7 +438,7 @@ public class HomeController : Controller
         }
 
         TempData["SuccessMessage"] =
-            $"Đã tạo đơn đặt sân {startTime:HH:mm} - {endTime:HH:mm} ngày {date:dd/MM/yyyy}, tổng {result.Data?.TotalPrice:N0}₫. Vui lòng xem chi tiết đơn để tiến hành thanh toán trong thời hạn giữ chỗ.";
+            $"Đã tạo đơn đặt sân {startTime:HH:mm} - {endTime:HH:mm} ngày {date:dd/MM/yyyy}, tổng {result.Data?.TotalPrice.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("vi-VN"))}₫. Vui lòng xem chi tiết đơn để tiến hành thanh toán trong thời hạn giữ chỗ.";
         return RedirectToAction("My", "Booking");
     }
 
@@ -504,6 +535,7 @@ public class HomeController : Controller
                     PeakSurcharge = primaryCourt.PeakSurcharge,
                     Description = primaryCourt.Description ?? "Không gian thoáng, sân đạt chuẩn thi đấu.",
                     VisualClass = visualClasses[cardIndex % visualClasses.Length],
+                    CourtIds = groupList.Select(c => c.Id).ToArray(),
                     CourtCount = groupList.Count,
                     CourtNamesSummary = courtNamesSummary
                 });
@@ -522,6 +554,7 @@ public class HomeController : Controller
             return new CourtCardViewModel
             {
                 Id = c.Id,
+                FacilityId = c.FacilityId,
                 FacilityName = facilityName,
                 CourtName = c.Name,
                 Sport = string.IsNullOrWhiteSpace(c.CourtTypeName) ? "Cầu lông" : c.CourtTypeName,
@@ -533,30 +566,46 @@ public class HomeController : Controller
                 PeakSurcharge = c.PeakSurcharge,
                 Description = c.Description ?? "Không gian thoáng, sân đạt chuẩn thi đấu.",
                 VisualClass = visualClasses[index % visualClasses.Length],
+                CourtIds = [c.Id],
                 CourtCount = 1,
                 CourtNamesSummary = c.Name
             };
         }).ToArray();
     }
 
+    // Các sân khách có thể chuyển qua lại: cùng cơ sở. Sân chưa gán cơ sở thì gom theo môn và quận như trang chủ.
+    private static IReadOnlyList<CourtCardViewModel> FindSiblingCourts(
+        IEnumerable<CourtCardViewModel> courts,
+        CourtCardViewModel court)
+        => courts
+            .Where(item => court.FacilityId.HasValue
+                ? item.FacilityId == court.FacilityId
+                : !item.FacilityId.HasValue && item.Sport == court.Sport && item.District == court.District)
+            .OrderBy(item => item.Id)
+            .ToArray();
+
     // Kiểm tra lịch đặt sân thật từ bảng Bookings cho từng khung giờ (06:00 -> 22:00).
     // Khung giờ đã trôi qua (theo giờ Việt Nam) cũng không cho chọn.
     private async Task<CourtScheduleViewModel> CreateScheduleFromDbAsync(
         CourtCardViewModel court,
         DateOnly playDate,
-        IReadOnlyList<CourtCardViewModel>? siblingCourts = null)
+        IReadOnlyList<CourtCardViewModel> siblingCourts,
+        int[]? requestedHours,
+        string? errorMessage)
     {
-        var existingBookings = await _bookingService.GetBookingsByDateAsync(playDate, court.Id);
+        var dayBookings = await _bookingService.GetBookingsByDateAsync(playDate);
         var now = VietnamClock.Now;
+
+        // Giờ này đã nằm trong đơn đặt nào của sân trong database chưa?
+        bool IsBooked(int courtId, int hour) => dayBookings.Any(booking =>
+            booking.CourtId == courtId
+            && new TimeOnly(hour, 0) < booking.EndTime
+            && new TimeOnly(hour + 1, 0) > booking.StartTime);
 
         var slots = Enumerable.Range(BookingRules.OpeningHour, BookingRules.ClosingHour - BookingRules.OpeningHour)
             .Select(hour =>
             {
-                var slotStart = new TimeOnly(hour, 0);
-                var slotEnd = new TimeOnly(hour + 1, 0);
-
-                // Kiểm tra xem giờ này đã nằm trong đơn đặt sân nào trong Database chưa
-                var isBookedInDb = existingBookings.Any(b => slotStart < b.EndTime && slotEnd > b.StartTime);
+                var isBookedInDb = IsBooked(court.Id, hour);
                 var isPast = BookingRules.IsSlotInPast(playDate, hour, now);
 
                 return new CourtSlotViewModel
@@ -566,17 +615,36 @@ public class HomeController : Controller
                     Price = BookingRules.GetSlotPrice(
                         court.StartingPrice, hour, court.PeakStartHour, court.PeakSurcharge),
                     IsAvailable = !isBookedInDb && !isPast,
+                    IsPast = isPast && !isBookedInDb,
                     StatusLabel = isBookedInDb ? "Đã có người đặt" : isPast ? "Đã qua" : "Còn trống"
                 };
             })
             .ToArray();
+
+        var restored = SlotSelectionRules.Restore(
+            requestedHours,
+            bookedHours: slots.Where(slot => !slot.IsAvailable && !slot.IsPast).Select(slot => slot.StartHour).ToArray(),
+            pastHours: slots.Where(slot => slot.IsPast).Select(slot => slot.StartHour).ToArray());
+        var messages = new[] { errorMessage, restored.Message }.Where(message => message is not null);
 
         return new CourtScheduleViewModel
         {
             Court = court,
             PlayDate = playDate,
             Slots = slots,
-            SiblingCourts = siblingCourts ?? []
+            Courts = siblingCourts
+                .Select(item => new CourtAvailabilityViewModel
+                {
+                    CourtId = item.Id,
+                    CourtName = item.CourtName,
+                    FreeHours = slots
+                        .Select(slot => slot.StartHour)
+                        .Where(hour => !BookingRules.IsSlotInPast(playDate, hour, now) && !IsBooked(item.Id, hour))
+                        .ToArray()
+                })
+                .ToArray(),
+            SelectedHours = restored.Hours,
+            ErrorMessage = string.Join(" ", messages)
         };
     }
 }
