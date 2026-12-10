@@ -24,7 +24,7 @@ Script tự tạo database có tên `scbs_test_<GUID>`, chạy migration và chu
 
 Kết quả TRX lưu tại `artifacts/postgres-integration-results/`: `postgres-only.trx` cho ba ca riêng, `all-with-postgres.trx` cho toàn bộ suite. Các file `*-run.json` ghi nhận mã thoát và kết quả dọn database tạm.
 
-Kết quả kiểm chứng ngày 22/11/2026: chạy riêng **2/2 ca PostgreSQL đạt**; chạy `-All` **111 pass, 0 fail, 0 skipped**. Lệnh thường `dotnet test` vẫn để ba ca PostgreSQL ở trạng thái bỏ qua khi chưa bật biến tích hợp.
+Kết quả kiểm chứng ngày 10/12/2026: chạy `-All` **135 pass, 0 fail, 0 skipped**, gồm cả ba ca PostgreSQL. Lệnh thường `dotnet test` vẫn để ba ca PostgreSQL ở trạng thái bỏ qua khi chưa bật biến tích hợp.
 
 Nếu đã tự chuẩn bị một database test riêng với đầy đủ migration và schema, có thể bật thủ công:
 

@@ -1,0 +1,57 @@
+using SportsCourtBooking.Application.Rules;
+
+namespace SportsCourtBooking.Tests;
+
+public class SlotSelectionRulesTests
+{
+    [Fact]
+    public void Restore_KeepsAllHours_WhenStillAvailable()
+    {
+        var result = SlotSelectionRules.Restore([17, 16], bookedHours: [8], pastHours: []);
+
+        Assert.Equal(new[] { 16, 17 }, result.Hours);
+        Assert.Null(result.Message);
+    }
+
+    [Fact]
+    public void Restore_DropsBookedHour_AndNamesIt()
+    {
+        var result = SlotSelectionRules.Restore([16, 17, 18], bookedHours: [18], pastHours: []);
+
+        Assert.Equal(new[] { 16, 17 }, result.Hours);
+        Assert.Equal("Khung 18:00–19:00 đã có người đặt. Vẫn giữ 16:00–18:00 cho bạn.", result.Message);
+    }
+
+    [Fact]
+    public void Restore_KeepsLongestRun_WhenMiddleHourIsBooked()
+    {
+        var result = SlotSelectionRules.Restore([10, 11, 12, 13], bookedHours: [11], pastHours: []);
+
+        Assert.Equal(new[] { 12, 13 }, result.Hours);
+    }
+
+    [Fact]
+    public void Restore_ExplainsPastAndBookedSeparately_WhenNothingIsLeft()
+    {
+        var result = SlotSelectionRules.Restore([9, 10], bookedHours: [10], pastHours: [9, 10]);
+
+        Assert.Empty(result.Hours);
+        Assert.Equal(
+            "Khung 09:00–10:00 đã qua, khung 10:00–11:00 đã có người đặt. Vui lòng chọn giờ khác.",
+            result.Message);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(new int[0])]
+    [InlineData(new[] { 6, 9 })]
+    [InlineData(new[] { 3 })]
+    [InlineData(new[] { 8, 9, 10, 11, 12 })]
+    public void Restore_IgnoresMissingOrInvalidHours(int[]? requested)
+    {
+        var result = SlotSelectionRules.Restore(requested, bookedHours: [], pastHours: []);
+
+        Assert.Empty(result.Hours);
+        Assert.Null(result.Message);
+    }
+}
