@@ -156,6 +156,37 @@ public class PostgreSqlIntegrationTests
         }
     }
 
+    [PostgreSqlFact]
+    public async Task RestartingTheApp_KeepsOwnerEditsToDemoCourtsAndFacilities()
+    {
+        await using var context = CreateContext();
+        await context.EnsureCourtDistrictSchemaAsync();
+        await context.EnsureBookingSchemaAsync();
+        Assert.Equal(15, await context.Courts.CountAsync(court => court.FacilityId != null));
+        Assert.Equal(5, await context.Facilities.CountAsync());
+
+        // Giao dịch không commit nên các test khác vẫn thấy dữ liệu mẫu ban đầu.
+        await using var transaction = await context.Database.BeginTransactionAsync();
+        var court = await context.Courts.Include(item => item.Facility).SingleAsync(item => item.Id == 1);
+        var otherFacilityId = await context.Facilities
+            .Where(facility => facility.Id != court.FacilityId).Select(facility => facility.Id).FirstAsync();
+        court.Facility!.Name = "Tên do chủ sân đặt";
+        court.Facility.CloseTime = "20:00";
+        court.Name = "Sân đã đổi tên";
+        court.PricePerHour = 123_000m;
+        court.FacilityId = otherFacilityId;
+        await context.SaveChangesAsync();
+
+        await context.EnsureCourtDistrictSchemaAsync();
+        await context.EnsureBookingSchemaAsync();
+
+        var reloaded = await context.Courts.AsNoTracking().SingleAsync(item => item.Id == 1);
+        Assert.Equal("Sân đã đổi tên", reloaded.Name);
+        Assert.Equal(123_000m, reloaded.PricePerHour);
+        Assert.Equal(otherFacilityId, reloaded.FacilityId);
+        Assert.Equal(5, await context.Facilities.CountAsync());
+    }
+
     private static AppDbContext CreateContext()
     {
         var connectionString = Environment.GetEnvironmentVariable(

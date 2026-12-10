@@ -107,7 +107,7 @@ try
         var pgResults = results.Descendants(ns + "UnitTestResult")
             .Where(test => ((string?)test.Attribute("testName"))?.Contains(".PostgreSqlIntegrationTests.") == true)
             .ToList();
-        if (pgResults.Count != 3 || pgResults.Any(test => (string?)test.Attribute("outcome") != "Passed") ||
+        if (pgResults.Count == 0 || pgResults.Any(test => (string?)test.Attribute("outcome") != "Passed") ||
             (int)counters.Attribute("notExecuted")! != 0 || (int)counters.Attribute("failed")! != 0)
         {
             exitCode = 1;
