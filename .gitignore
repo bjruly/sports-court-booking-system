@@ -482,3 +482,15 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Cấu hình và skill của các công cụ AI, cài riêng trên từng máy
+.agents/
+.claude/
+.codex/
+.cursor/
+.gemini/
+.impeccable/
+.github/agents/
+.github/hooks/
+.github/modernize/
+.github/skills/

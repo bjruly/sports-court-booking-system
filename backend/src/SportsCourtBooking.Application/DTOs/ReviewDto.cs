@@ -22,12 +22,6 @@ public class ReviewItemDto
     public DateTime CreatedAt { get; set; }
 }
 
-public class HideReviewRequest
-{
-    public int ReviewId { get; set; }
-    public string Reason { get; set; } = string.Empty;
-}
-
 public class ReviewStatsSummaryDto
 {
     public int TotalReviews { get; set; }
