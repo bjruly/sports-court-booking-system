@@ -25,16 +25,16 @@
         {
             <p class="sch-hint">@Model.Hint@if (Model.Action == "CourtDetails") {<text> </text><a class="sch-drop-hours" href="@DayUrl(Model.PlayDate, keepHours: false)">Bỏ giờ này</a>}</p>
         }
+        @if (Model.Days.All(day => day.Date != today))
+        {
+            <a class="sch-today" data-keep-hours href="@DayUrl(today)">Về hôm nay</a>
+        }
     </div>
     <form class="sch-date" id="dateForm" asp-controller="Home" asp-action="@Model.Action" method="get">
         <input type="hidden" name="id" value="@Model.CourtId" />
         @foreach (var hour in Model.SelectedHours)
         {
             <input type="hidden" name="selectedHours" value="@hour" />
-        }
-        @if (Model.Days.All(day => day.Date != today))
-        {
-            <a class="sch-today" data-keep-hours href="@DayUrl(today)">Hôm nay</a>
         }
         <button class="button button--small button--outline sch-date-open" id="dateButton" type="button" aria-describedby="dateStatus">
             <svg class="icon" aria-hidden="true"><use href="#i-calendar"></use></svg>Ngày khác
@@ -48,7 +48,7 @@
     </form>
 </div>
 
-<nav class="sch-days" aria-label="Chọn ngày chơi">
+<nav class="sch-days @(Model.Days.Any(day => day.IsFull) ? "has-full-day" : "")" aria-label="Chọn ngày chơi">
     @foreach (var (day, isFull) in Model.Days)
     {
         <a class="sch-day @(isFull ? "is-full-day" : "")" id="day-@day.ToString("yyyyMMdd")" data-keep-hours href="@DayUrl(day)"

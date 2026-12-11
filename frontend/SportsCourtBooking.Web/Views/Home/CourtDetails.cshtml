@@ -8,12 +8,15 @@
     var culture = CultureInfo.GetCultureInfo("vi-VN");
     var dateValue = Model.PlayDate.ToString("yyyy-MM-dd");
     var hours = Model.SelectedHours;
-    var hoursLabel = hours.Length > 0 ? $"{hours[0]:00}:00 – {hours[^1] + 1:00}:00" : null;
+    var hoursLabel = hours.Length > 0 ? HourRange.Format(hours) : null;
     // Phụ thu đặt theo từng sân: chỉ ghi con số cụ thể khi mọi sân giống nhau.
     var samePeak = Model.Courts.Select(item => (item.Court.PeakStartHour, item.Court.PeakSurcharge)).Distinct().Count() == 1;
     var isAllFull = Model.Courts.All(item => item.FreeHours.Length == 0);
     var isDayOver = BookingRules.IsSlotInPast(Model.PlayDate, Model.Court.ClosingHour - 1, VietnamClock.Now);
-    var nextDate = Model.Courts.Min(item => item.NextFreeDate);
+    // Ưu tiên ngày có sân trống đủ giờ đang tìm, sau đó mới tới ngày gần nhất.
+    var next = Model.Courts.Where(item => item.NextFreeDate is not null)
+        .OrderByDescending(item => item.NextFreeDateFits).ThenBy(item => item.NextFreeDate).FirstOrDefault();
+    var hasMatch = Model.Courts.Any(item => item.Fits);
     string ShortDate(DateOnly date) => date.ToString("dd/MM", CultureInfo.InvariantCulture);
     string Money(decimal value) => $"{value.ToString("N0", culture)}₫";
 }
@@ -33,7 +36,7 @@
         <div class="page-heading">
             <div>
                 <h1>@Model.Court.FacilityName</h1>
-                <p class="page-subtitle">@Model.Court.Sport <span>·</span> @Model.Court.District, @Model.Court.City <span>·</span> Mở cửa <span class="nowrap">@Model.Court.OpeningHours</span></p>
+                <p class="page-subtitle">@Model.Court.Sport <span>·</span> <span class="nowrap">@Model.Court.District, @Model.Court.City</span> <span>·</span> Mở cửa <span class="nowrap">@Model.Court.OpeningHours</span></p>
             </div>
         </div>
 
@@ -47,23 +50,23 @@
                         <div class="sch-empty" role="status">
                             <h3>@(isDayOver ? "Hôm nay đã hết giờ nhận đặt" : "Ngày này mọi sân đã kín")</h3>
                             <p>@(isDayOver ? $"Cơ sở đóng cửa lúc {Model.Court.ClosingHour:00}:00." : Model.PlayDate.ToString("dddd, dd/MM/yyyy", culture) + " không còn giờ trống.")</p>
-                            @if (nextDate is { } freeDate)
+                            @if (next?.NextFreeDate is { } freeDate)
                             {
-                                <a class="button button--primary" href="@Url.Action("CourtDetails", "Home", new { id = Model.Court.Id, date = freeDate.ToString("yyyy-MM-dd"), selectedHours = hours })">Xem @(hoursLabel is null ? "" : $"{hoursLabel} ")ngày @ShortDate(freeDate)</a>
+                                <a class="button button--primary" href="@Url.Action("CourtDetails", "Home", new { id = next.Court.Id, date = freeDate.ToString("yyyy-MM-dd"), selectedHours = hours })">Xem @(next.NextFreeDateFits ? $"{hoursLabel} " : "")ngày @ShortDate(freeDate)</a>
                             }
                         </div>
                     }
 
                     <ul class="court-rows @(isAllFull ? "court-rows--full" : "")">
-                        @foreach (var item in Model.Courts)
+                        @foreach (var item in Model.Courts.OrderBy(item => item.Rank))
                         {
                             var court = item.Court;
-                            var isFull = item.FreeHours.Length == 0;
-                            var isMatch = hours.Length > 0 && hours.All(hour => item.FreeHours.Contains(hour));
+                            var isFull = item.IsFull;
+                            var isMatch = item.Fits;
                             var status = isFull ? "Hết giờ trống"
                                 : hours.Length == 0 ? $"Còn {item.FreeHours.Length} giờ trống"
                                 : isMatch ? $"Trống {hoursLabel}"
-                                : hours.Any(hour => item.FreeHours.Contains(hour)) ? $"Trống một phần {hoursLabel}"
+                                : item.Rank == 1 ? "Trống một phần"
                                 : $"Kín {hoursLabel}, còn {item.FreeHours.Length} giờ khác";
                             <li class="court-row">
                                 <div class="court-row-info">
@@ -103,7 +106,7 @@
                                     }
                                     else if (!isFull)
                                     {
-                                        <a class="button button--primary" aria-label="Chọn giờ, @court.CourtName"
+                                        <a class="button @(hasMatch && !isMatch ? "button--outline" : "button--primary")" aria-label="Chọn giờ, @court.CourtName"
                                            href="@Url.Action("Schedule", "Home", new { id = court.Id, date = dateValue, selectedHours = hours })">
                                             Chọn giờ <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
                                         </a>
@@ -119,9 +122,12 @@
                             <span><i class="swatch"></i>Còn trống</span>
                             @if (Model.Courts.Any(item => item.Court.PeakSurcharge > 0))
                             {
-                                <span><i class="swatch swatch--peak"></i>Còn trống, giờ cao điểm</span>
+                                <span><i class="swatch swatch--peak"></i>Giờ cao điểm</span>
                             }
-                            <span><i class="swatch swatch--busy"></i>Không đặt được</span>
+                            @if (Model.Courts.Any(item => item.BookedHours.Length > 0))
+                            {
+                                <span><i class="swatch swatch--busy"></i>Đã đặt</span>
+                            }
                         </div>
                     }
                 </section>

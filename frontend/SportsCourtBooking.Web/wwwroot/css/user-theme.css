@@ -80,7 +80,7 @@ body.user-app {
 .app-search { display: flex; align-items: center; gap: 8px; margin: 0; min-height: 44px; padding: 0 10px; border: 1px solid rgba(255,255,255,.12); border-radius: 14px; background: rgba(8, 46, 28, .22); transition: background .25s, border-color .25s; }
 .app-search:focus-within { border-color: rgba(255,255,255,.5); background: rgba(8, 46, 28, .34); }
 .app-search:has(input:focus-visible) { outline: 3px solid #fff; outline-offset: 2px; }
-.app-search input { width: 100%; min-height: 42px; min-width: 0; border: 0; color: #fff; background: transparent; font-size: 14px; outline: none !important; }
+.app-search input { width: 100%; min-height: 44px; min-width: 0; border: 0; color: #fff; background: transparent; font-size: 14px; outline: none !important; }
 .app-search input::placeholder { color: rgba(255,255,255,.85); }
 .app-search kbd { flex: 0 0 auto; padding: 2px 5px; border: 1px solid rgba(255,255,255,.25); border-radius: 5px; font: 600 12px "Segoe UI", sans-serif; opacity: .85; }
 
@@ -121,6 +121,8 @@ body.user-app {
 @media (min-width: 901px) {
   .sidebar-mini .user-app { --sidebar: 76px; }
   .sidebar-mini .app-collapse { transform: rotate(180deg); }
+  /* Thanh thu gọn: vùng bấm lệch ra ngoài để không đè lên logo (nút đang xoay 180 độ) */
+  .sidebar-mini .app-collapse::after { inset: -8px -2px -8px -14px; }
   .sidebar-mini .app-text, .sidebar-mini .app-brand > span:last-child, .sidebar-mini .app-search input,
   .sidebar-mini .app-search kbd, .sidebar-mini .app-nav-title, .sidebar-mini .app-avatar { display: none; }
   .sidebar-mini .app-link, .sidebar-mini .app-brand, .sidebar-mini .app-search, .sidebar-mini .app-user { justify-content: center; padding-left: 0; padding-right: 0; }
@@ -311,6 +313,17 @@ a.orbit:hover > span { scale: 1.22; }
 .steps [aria-current] { color: var(--ink); font-weight: 700; }
 .steps [aria-current] .steps-number { border-color: transparent; color: #fff; background: var(--accent-deep); }
 .checkout-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.user-app .page-subtitle .nowrap { padding: 0; white-space: nowrap; }
+.button[aria-disabled="true"] { opacity: .75; cursor: progress; }
+
+/* Thời gian giữ chỗ ở bước thanh toán */
+.hold { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; margin-bottom: 16px; padding: 16px 24px; border-radius: var(--radius); color: #fff; background: #14432f; }
+.hold p { margin: 0; font-size: 15px; line-height: 1.5; }
+.hold #holdText { flex: 1 1 260px; }
+.hold .hold-clock { font: 800 31px/1.1 var(--display); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.hold.is-urgent { background: #8a2f22; }
+.hold [hidden] { display: none; }
+#paymentForm[inert] { opacity: .5; }
 
 /* ── Các trang còn lại: lịch, chi tiết, đơn đặt, tài khoản ── */
 .user-app .breadcrumbs { flex-wrap: wrap; gap: 0 9px; margin-bottom: 14px; color: var(--muted); font-size: 13px; }

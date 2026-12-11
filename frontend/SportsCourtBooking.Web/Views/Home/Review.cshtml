@@ -1,4 +1,5 @@
 @using System.Globalization
+@using SportsCourtBooking.Application.Common
 @model BookingReviewViewModel
 
 @{
@@ -8,7 +9,7 @@
     var firstHour = Model.Slots[0].StartHour;
     var lastHour = Model.Slots[^1].StartHour + 1;
     var isSignedIn = User.Identity?.IsAuthenticated == true;
-    var hasVoucher = !string.IsNullOrWhiteSpace(Model.VoucherCode) || !string.IsNullOrWhiteSpace(Model.VoucherError);
+    var isVoucherApplied = !string.IsNullOrWhiteSpace(Model.VoucherCode) && Model.VoucherError is null;
     string Money(decimal value) => $"{value.ToString("N0", culture)}₫";
     // Quay lại lịch vẫn giữ các giờ đang chọn để khách chỉnh tiếp thay vì chọn lại từ đầu.
     var scheduleUrl = Url.Action("Schedule", "Home", new
@@ -57,7 +58,7 @@
                             {
                                 var isPeak = Model.Court.PeakSurcharge > 0 && slot.StartHour >= Model.Court.PeakStartHour;
                                 <div>
-                                    <dt>@($"{slot.StartHour:00}:00 – {slot.StartHour + 1:00}:00") @if (isPeak) {<span>Giờ cao điểm</span>}</dt>
+                                    <dt>@HourRange.Format(slot.StartHour, slot.StartHour + 1) @if (isPeak) {<span>Giờ cao điểm</span>}</dt>
                                     <dd>@Money(slot.Price)</dd>
                                 </div>
                             }
@@ -68,9 +69,18 @@
                         </dl>
                     </section>
 
-                    <details class="review-voucher" open="@hasVoucher">
-                        <summary>Có mã giảm giá?</summary>
-                        <form asp-controller="Home" asp-action="Review" method="get">
+                    @if (isVoucherApplied)
+                    {
+                        <div class="review-voucher review-voucher-applied" id="voucherResult" tabindex="-1">
+                            <p>Đã áp dụng mã <strong>@Model.VoucherCode</strong></p>
+                            <a data-voucher href="@Url.Action("Review", "Home", new { id = Model.Court.Id, date = dateValue, selectedHours = Model.Slots.Select(slot => slot.StartHour).ToArray() })">Bỏ mã</a>
+                        </div>
+                    }
+                    else
+                    {
+                    <details class="review-voucher" open="@(Model.VoucherError is not null)">
+                        <summary id="voucherResult">Có mã giảm giá?</summary>
+                        <form data-voucher asp-controller="Home" asp-action="Review" method="get">
                             <input type="hidden" name="id" value="@Model.Court.Id" />
                             <input type="hidden" name="date" value="@dateValue" />
                             @foreach (var slot in Model.Slots)
@@ -89,6 +99,7 @@
                             }
                         </form>
                     </details>
+                    }
 
                     @if (isSignedIn)
                     {
@@ -109,7 +120,7 @@
 
                 <aside class="sch-summary has-selection" aria-label="Tổng thanh toán">
                     <div class="sch-score">
-                        <p class="sch-score-time">@($"{firstHour:00}:00 – {lastHour:00}:00")</p>
+                        <p class="sch-score-time">@HourRange.Format(firstHour, lastHour)</p>
                         <p class="sch-score-note">@Model.Slots.Count giờ chơi</p>
                         <p class="sch-score-where">@Model.PlayDate.ToString("dd/MM", CultureInfo.InvariantCulture), @Model.Court.ShortName</p>
                     </div>
@@ -122,7 +133,7 @@
                     <p class="sch-total"><span>Tổng tiền</span><strong>@Money(Model.TotalPrice)</strong></p>
                     @if (isSignedIn)
                     {
-                        <form class="sch-action" id="confirmForm" asp-controller="Home" asp-action="ConfirmBooking" method="post">
+                        <form class="sch-action" id="confirmForm" data-once="Đang giữ chỗ…" asp-controller="Home" asp-action="ConfirmBooking" method="post">
                             <input type="hidden" name="id" value="@Model.Court.Id" />
                             <input type="hidden" name="date" value="@dateValue" />
                             @* Mã sai chỉ báo lỗi ở ô nhập, không gửi kèm để khách vẫn đặt được với giá gốc. *@

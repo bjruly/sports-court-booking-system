@@ -110,7 +110,7 @@
 
                     <div class="app-user">
                         <span class="app-avatar" aria-hidden="true">@(User.Identity?.Name is { Length: > 0 } name ? name.Trim().Split(' ')[^1][..1].ToUpperInvariant() : "?")</span>
-                        <span class="app-text"><strong>@User.Identity?.Name</strong><small>Đang trực tuyến</small></span>
+                        <span class="app-text"><strong>@User.Identity?.Name</strong></span>
                         <form class="inline-form" asp-controller="Auth" asp-action="Logout" method="post">
                             <button type="submit" class="app-logout" title="Đăng xuất" aria-label="Đăng xuất"><svg class="icon" aria-hidden="true"><use href="#i-logout"></use></svg></button>
                         </form>

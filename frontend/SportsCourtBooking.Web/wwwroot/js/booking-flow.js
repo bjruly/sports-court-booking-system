@@ -1,4 +1,72 @@
-// Ba trang của luồng đặt sân: cơ sở (CourtDetails), chọn giờ (Schedule), xem lại (Review).
+// Các trang của luồng đặt sân: cơ sở (CourtDetails), chọn giờ (Schedule), xem lại (Review), thanh toán (Checkout).
+
+// ── Giữ chỗ, thanh toán: bấm đúp chỉ gửi một lần ──
+document.querySelectorAll("form[data-once]").forEach(form => {
+    const button = form.querySelector('[type="submit"]');
+    const label = button.querySelector("span") ?? button;
+    const original = label.innerHTML;
+    let isSent = false;
+
+    form.addEventListener("submit", event => {
+        if (isSent) {
+            event.preventDefault();
+            return;
+        }
+
+        isSent = true;
+        button.setAttribute("aria-disabled", "true");
+        label.textContent = form.dataset.once;
+    });
+
+    // Bấm Back có thể khôi phục nguyên trang đang khóa.
+    window.addEventListener("pageshow", event => {
+        if (!event.persisted) return;
+        isSent = false;
+        button.removeAttribute("aria-disabled");
+        label.innerHTML = original;
+    });
+});
+
+// ── Thanh toán: đếm ngược thời gian giữ chỗ ──
+(() => {
+    const hold = document.getElementById("hold");
+    if (!hold) return;
+
+    const clock = document.getElementById("holdClock");
+    const endsAt = Date.now() + Number(hold.dataset.seconds) * 1000;
+    const twoDigits = value => String(value).padStart(2, "0");
+
+    function tick() {
+        const left = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+        clock.textContent = `${twoDigits(Math.floor(left / 60))}:${twoDigits(left % 60)}`;
+        hold.classList.toggle("is-urgent", left <= 120);
+        if (left > 0) return;
+
+        clearInterval(timer);
+        document.getElementById("holdText").textContent = "Đã hết thời gian giữ chỗ nên đơn này không thanh toán được nữa.";
+        document.getElementById("holdRetry").hidden = false;
+        document.getElementById("paymentForm").inert = true;
+    }
+
+    const timer = setInterval(tick, 1000);
+    tick();
+})();
+
+// ── Xem lại: áp dụng hoặc bỏ mã thì quay về đúng chỗ ô mã ──
+(() => {
+    const VOUCHER_KEY = "datSan:ma";
+    const remember = () => sessionStorage.setItem(VOUCHER_KEY, "1");
+    document.querySelectorAll("form[data-voucher]").forEach(form => form.addEventListener("submit", remember));
+    document.querySelectorAll("a[data-voucher]").forEach(link => link.addEventListener("click", remember));
+
+    const result = document.getElementById("voucherResult");
+    if (!result || !sessionStorage.getItem(VOUCHER_KEY)) return;
+
+    sessionStorage.removeItem(VOUCHER_KEY);
+    const target = document.getElementById("voucherError") ? document.getElementById("voucherCode") : result;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: "center", behavior: "instant" });
+})();
 
 // ── Xem lại: giữ ghi chú khi trang tải lại để áp dụng mã giảm giá ──
 (() => {
@@ -8,6 +76,8 @@
     if (!note.value) note.value = sessionStorage.getItem(note.dataset.draft) ?? "";
     note.addEventListener("input", () => sessionStorage.setItem(note.dataset.draft, note.value));
 })();
+
+let isPlaceRestored = false;
 
 // ── Chọn ngày, đổi sân ──
 (() => {
@@ -51,6 +121,7 @@
     const place = JSON.parse(sessionStorage.getItem(PLACE_KEY) ?? "null");
     sessionStorage.removeItem(PLACE_KEY);
     if (place && place.path === location.pathname.split("/")[2]) {
+        isPlaceRestored = true;
         scrollTo({ top: place.y, behavior: "instant" });
         document.getElementById(place.focusId)?.focus({ preventScroll: true });
     }
@@ -121,7 +192,8 @@
     const courtLinks = Array.from(document.querySelectorAll(".sch-court[data-free]"));
     const keepHoursLinks = document.querySelectorAll("[data-keep-hours]");
     const slots = Array.from(form.querySelectorAll(".slot"));
-    const freeSlots = slots.filter(slot => !slot.disabled);
+    const isTaken = slot => slot.getAttribute("aria-disabled") === "true";
+    const freeSlots = slots.filter(slot => !isTaken(slot));
     const rangeText = document.getElementById("selectedRange");
     const durationText = document.getElementById("selectedDuration");
     const totalLabel = document.getElementById("totalLabel");
@@ -207,7 +279,8 @@
                 sum + Number(price) + (hour >= Number(peakStart) ? Number(surcharge) : 0), 0);
 
             link.querySelector(".sch-court-free").textContent = hours.length === 0 ? label
-                : `${fits ? "Trống" : hours.some(hour => freeHours.includes(hour)) ? "Trống một phần" : "Kín"} ${range(hours)}`;
+                : fits ? `Trống ${range(hours)}`
+                : hours.some(hour => freeHours.includes(hour)) ? "Trống một phần" : "Kín giờ này";
             link.querySelector(".sch-court-price").textContent = fits ? money(total) : priceLabel;
             link.classList.toggle("is-match", fits);
             link.classList.toggle("is-taken", hours.length > 0 && !fits);
@@ -216,9 +289,9 @@
         });
     }
 
-    // Cả lưới giờ là một điểm dừng của phím Tab, phím mũi tên đi giữa các giờ trống.
+    // Cả lưới giờ là một điểm dừng của phím Tab, phím mũi tên đi giữa các giờ, kể cả giờ đã kín.
     function setTabStop(target) {
-        freeSlots.forEach(slot => { slot.tabIndex = slot === target ? 0 : -1; });
+        slots.forEach(slot => { slot.tabIndex = slot === target ? 0 : -1; });
     }
 
     function render(announce = true) {
@@ -291,13 +364,14 @@
             } else if (hours.length === 1) {
                 apply([hour]);
                 showMessage(isTooLong
-                    ? `Đã chuyển sang ${clock(hour)}. Mỗi lượt đặt tối đa ${maxHours} giờ liền nhau.`
-                    : `Đã chuyển sang ${clock(hour)} vì ở giữa có giờ không còn trống.`);
+                    ? `Đã chuyển sang ${clock(hour)}. Mỗi lượt tối đa ${maxHours} giờ liền nhau.`
+                    : `Đã chuyển sang ${clock(hour)} vì ở giữa có giờ đã kín.`,
+                    { label: "Hoàn tác", run: () => apply(hours) });
             } else {
                 // Khoảng đã chọn không bao giờ mất vì một lần bấm nhầm: khách tự quyết định có chọn lại hay không.
                 showMessage(isTooLong
-                    ? `Vẫn giữ ${range(hours)}. Mỗi lượt đặt tối đa ${maxHours} giờ liền nhau.`
-                    : `Vẫn giữ ${range(hours)}. Ở giữa có giờ không còn trống.`,
+                    ? `Vẫn giữ ${range(hours)}. Mỗi lượt tối đa ${maxHours} giờ liền nhau.`
+                    : `Vẫn giữ ${range(hours)}. Ở giữa có giờ đã kín.`,
                     { label: `Chọn lại từ ${clock(hour)}`, run: () => apply([hour]) });
                 slot.classList.add("is-rejected");
                 setTimeout(() => slot.classList.remove("is-rejected"), 400);
@@ -305,15 +379,45 @@
         }
     }
 
+    // Giờ đã kín: nói rõ và chỉ sang sân cùng cơ sở còn trống giờ đó.
+    function explainTaken(slot) {
+        const hour = hourOf(slot);
+        if (slot.dataset.ownUrl) {
+            showMessage(`${clock(hour)} đã nằm trong lịch của bạn.`,
+                { label: "Xem đơn", run: () => { location.href = slot.dataset.ownUrl; } });
+            return;
+        }
+
+        const courtFreeAt = hours => courtLinks.find(link => !link.hasAttribute("aria-current")
+            && hours.every(item => link.dataset.free.split(",").includes(String(item))));
+        // Đang chọn dở thì ưu tiên sân trống luôn cả khoảng, không thì chỉ cần trống giờ vừa bấm.
+        const hours = selectedHours();
+        const wanted = hours.length ? span(Math.min(hours[0], hour), Math.max(hours[hours.length - 1], hour)) : [hour];
+        const fits = wanted.length <= maxHours && courtFreeAt(wanted);
+        const link = fits || courtFreeAt([hour]);
+        const target = fits ? wanted : [hour];
+        const name = link?.dataset.name.replace(/\s*\(.*\)$/, "");
+        showMessage(link
+            ? `${clock(hour)} đã có người đặt. ${name} còn trống${target.length > 1 ? ` ${range(target)}` : ""}.`
+            : `${clock(hour)} đã có người đặt${courtLinks.length ? " ở mọi sân" : ""}. Chọn giờ khác hoặc ngày khác.`,
+            link && {
+                label: `Sang ${name}`,
+                run: () => {
+                    link.href = withHours(link.href, target);
+                    link.click();
+                }
+            });
+    }
+
     function neighbour(slot, key) {
-        const index = freeSlots.indexOf(slot);
-        if (key === "ArrowLeft") return freeSlots[index - 1];
-        if (key === "ArrowRight") return freeSlots[index + 1];
+        const index = slots.indexOf(slot);
+        if (key === "ArrowLeft") return slots[index - 1];
+        if (key === "ArrowRight") return slots[index + 1];
 
         // Lên/xuống: sang hàng kế tiếp, ô gần nhất theo chiều ngang.
         const from = slot.getBoundingClientRect();
         const direction = key === "ArrowDown" ? 1 : -1;
-        return freeSlots
+        return slots
             .map(target => {
                 const box = target.getBoundingClientRect();
                 return { target, dy: (box.top - from.top) * direction, dx: Math.abs(box.left - from.left) };
@@ -322,8 +426,8 @@
             .sort((a, b) => a.dy - b.dy || a.dx - b.dx)[0]?.target;
     }
 
-    freeSlots.forEach(slot => {
-        slot.addEventListener("click", () => pick(hourOf(slot), slot));
+    slots.forEach(slot => {
+        slot.addEventListener("click", () => isTaken(slot) ? explainTaken(slot) : pick(hourOf(slot), slot));
         slot.addEventListener("focus", () => setTabStop(slot));
         slot.addEventListener("keydown", event => {
             if (!event.key.startsWith("Arrow")) return;
@@ -338,7 +442,7 @@
 
     messageAction.addEventListener("click", () => {
         runAction?.();
-        focusSlot(selectedHours()[0]);
+        if (!form.inert) focusSlot(selectedHours()[0]);
     });
 
     clearButton.addEventListener("click", () => {
@@ -361,4 +465,12 @@
     slots.filter(slot => slot.dataset.selected === "true").forEach(slot => selected.add(hourOf(slot)));
     setTabStop(slots.find(slot => selected.has(hourOf(slot))) ?? freeSlots[0]);
     render(false);
+
+    // Mở lịch với giờ mang theo: cuộn tới giờ đó, trừ khi vừa khôi phục chỗ đang xem hoặc có thông báo cần đọc trước.
+    const firstPicked = slots.find(slot => selected.has(hourOf(slot)));
+    const isFreshVisit = performance.getEntriesByType("navigation")[0]?.type === "navigate";
+    if (firstPicked && isFreshVisit && !isPlaceRestored && !document.querySelector(".sch-notice, .flash-stack")
+        && firstPicked.getBoundingClientRect().bottom > innerHeight - 110) {
+        firstPicked.scrollIntoView({ block: "center", behavior: "instant" });
+    }
 })();
