@@ -1,4 +1,6 @@
-@* Quy định giữ chỗ và hủy, khớp với BookingService.CancelOwnBookingAsync và PaymentService.RequestRefundAsync. *@
+@* Quy định giữ chỗ và hủy, khớp với BookingService.CancelOwnBookingAsync và PaymentService.RequestRefundAsync. Model là số điện thoại cơ sở. *@
+@model string
 <li>Sau khi bạn xác nhận, giờ chơi được giữ @SportsCourtBooking.Domain.Entities.Booking.PendingExpirationMinutes phút để thanh toán. Quá thời gian này, đơn tự hết hạn.</li>
+<li>Thanh toán bằng VNPay, MoMo, chuyển khoản hoặc tiền mặt tại sân.</li>
 <li>Đơn chưa thanh toán: bạn tự hủy được trước giờ chơi.</li>
-<li>Đơn đã thanh toán: bạn gửi yêu cầu hoàn tiền trước giờ chơi. Đơn được hủy ngay, chủ sân xử lý phần hoàn tiền.</li>
+<li>Đơn đã thanh toán: bạn gửi yêu cầu hoàn toàn bộ số tiền đã trả trước giờ chơi. Đơn được hủy ngay, chủ sân xử lý phần hoàn tiền.@if (!string.IsNullOrWhiteSpace(Model)) {<text> Cần hỏi thời gian nhận tiền, gọi </text><a href="tel:@Model.Replace(" ", "")">@Model</a><text>.</text>}</li>

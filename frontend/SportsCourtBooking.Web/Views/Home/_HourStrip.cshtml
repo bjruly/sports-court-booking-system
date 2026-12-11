@@ -5,6 +5,6 @@
     @for (var hour = BookingRules.OpeningHour; hour < BookingRules.ClosingHour; hour++)
     {
         var isPeak = Model.Court.PeakSurcharge > 0 && hour >= Model.Court.PeakStartHour;
-        <i class="@(Model.FreeHours.Contains(hour) ? "is-free" : "") @(isPeak ? "is-peak" : "")" data-hour="@hour"></i>
+        <i class="@(Model.FreeHours.Contains(hour) ? "is-free" : "") @(isPeak ? "is-peak" : "") @(Model.PickedHours.Contains(hour) ? "is-picked" : "")" data-hour="@hour"></i>
     }
 </span>

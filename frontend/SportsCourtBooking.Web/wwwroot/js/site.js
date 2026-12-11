@@ -8,8 +8,15 @@
     const menuBtn = document.getElementById('appMenuBtn');
     const scrim = document.getElementById('appScrim');
 
+    function labelCollapse() {
+        const label = root.classList.contains('sidebar-mini') ? 'Mở rộng menu' : 'Thu gọn menu';
+        collapseBtn?.setAttribute('aria-label', label);
+        collapseBtn?.setAttribute('title', label);
+    }
+    labelCollapse();
     collapseBtn?.addEventListener('click', () => {
         const mini = root.classList.toggle('sidebar-mini');
+        labelCollapse();
         localStorage.setItem('sanNha_sidebar_mini', mini ? '1' : '0');
     });
 
@@ -26,6 +33,7 @@
         if (searchInput && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
             event.preventDefault();
             root.classList.remove('sidebar-mini');
+            labelCollapse();
             setMenu(true);
             // Chờ sidebar hiện ra rồi mới đặt con trỏ được.
             setTimeout(() => searchInput.focus(), 50);

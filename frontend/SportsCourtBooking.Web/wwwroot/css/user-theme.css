@@ -64,7 +64,10 @@ body.user-app {
 }
 @keyframes slide-in { from { opacity: 0; translate: -24px 0; } }
 
-.app-collapse { position: absolute; top: 24px; right: -13px; width: 28px; height: 28px; border: 0; border-radius: 50%; color: var(--ink); background: #fff; box-shadow: 0 6px 16px rgba(0,0,0,.18); font-size: 18px; line-height: 1; cursor: pointer; transition: transform .35s var(--ease); }
+.app-collapse { position: absolute; top: 24px; right: -13px; width: 28px; height: 28px; border: 0; border-radius: 50%; color: var(--ink); background: #fff; box-shadow: 0 6px 16px rgba(0,0,0,.18); cursor: pointer; transition: transform .35s var(--ease); display: grid; place-items: center; padding: 0; }
+.app-collapse .icon { width: 16px; height: 16px; stroke-width: 2.4; }
+/* Nút nhìn nhỏ nhưng vùng bấm đủ 44px */
+.app-collapse::after { content: ""; position: absolute; inset: -8px; border-radius: 50%; }
 .app-collapse:hover { transform: scale(1.12); }
 
 .app-brand { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 44px; }
@@ -74,11 +77,12 @@ body.user-app {
 .app-brand-mark { width: 40px; height: 40px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 13px; color: var(--accent-deep); background: #fff; font-weight: 800; font-size: 20px; transition: transform .4s var(--ease); }
 .app-brand:hover .app-brand-mark { transform: rotate(-10deg) scale(1.06); }
 
-.app-search { display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 10px; border: 1px solid rgba(255,255,255,.12); border-radius: 14px; background: rgba(8, 46, 28, .22); transition: background .25s, border-color .25s; }
+.app-search { display: flex; align-items: center; gap: 8px; margin: 0; min-height: 44px; padding: 0 10px; border: 1px solid rgba(255,255,255,.12); border-radius: 14px; background: rgba(8, 46, 28, .22); transition: background .25s, border-color .25s; }
 .app-search:focus-within { border-color: rgba(255,255,255,.5); background: rgba(8, 46, 28, .34); }
-.app-search input { width: 100%; min-width: 0; border: 0; color: #fff; background: transparent; font-size: 14px; outline: none !important; }
+.app-search:has(input:focus-visible) { outline: 3px solid #fff; outline-offset: 2px; }
+.app-search input { width: 100%; min-height: 42px; min-width: 0; border: 0; color: #fff; background: transparent; font-size: 14px; outline: none !important; }
 .app-search input::placeholder { color: rgba(255,255,255,.85); }
-.app-search kbd { flex: 0 0 auto; padding: 2px 5px; border: 1px solid rgba(255,255,255,.25); border-radius: 5px; font: 600 11px "Segoe UI", sans-serif; opacity: .85; }
+.app-search kbd { flex: 0 0 auto; padding: 2px 5px; border: 1px solid rgba(255,255,255,.25); border-radius: 5px; font: 600 12px "Segoe UI", sans-serif; opacity: .85; }
 
 .app-nav { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
 .app-nav-title { margin: 10px 12px 4px; font-size: 12px; font-weight: 600; opacity: .8; }

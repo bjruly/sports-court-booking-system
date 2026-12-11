@@ -1,4 +1,5 @@
 @using System.Globalization
+@using SportsCourtBooking.Application.Common
 @using SportsCourtBooking.Application.Rules
 @model CourtDetailsViewModel
 
@@ -10,6 +11,10 @@
     var hoursLabel = hours.Length > 0 ? $"{hours[0]:00}:00 – {hours[^1] + 1:00}:00" : null;
     // Phụ thu đặt theo từng sân: chỉ ghi con số cụ thể khi mọi sân giống nhau.
     var samePeak = Model.Courts.Select(item => (item.Court.PeakStartHour, item.Court.PeakSurcharge)).Distinct().Count() == 1;
+    var isAllFull = Model.Courts.All(item => item.FreeHours.Length == 0);
+    var isDayOver = BookingRules.IsSlotInPast(Model.PlayDate, Model.Court.ClosingHour - 1, VietnamClock.Now);
+    var nextDate = Model.Courts.Min(item => item.NextFreeDate);
+    string ShortDate(DateOnly date) => date.ToString("dd/MM", CultureInfo.InvariantCulture);
     string Money(decimal value) => $"{value.ToString("N0", culture)}₫";
 }
 
@@ -28,16 +33,28 @@
         <div class="page-heading">
             <div>
                 <h1>@Model.Court.FacilityName</h1>
-                <p class="page-subtitle">@Model.Court.Sport <span>·</span> @Model.Court.District, @Model.Court.City <span>·</span> Mở cửa @Model.Court.OpeningHours</p>
+                <p class="page-subtitle">@Model.Court.Sport <span>·</span> @Model.Court.District, @Model.Court.City <span>·</span> Mở cửa <span class="nowrap">@Model.Court.OpeningHours</span></p>
             </div>
         </div>
 
         <div class="sch">
             <div class="sch-layout">
                 <section class="sch-card" aria-labelledby="picker-title">
-                    <partial name="_DayPicker" model="@(new DayPickerViewModel("Chọn sân", hoursLabel is null ? null : $"Đang tìm giờ {hoursLabel}", "CourtDetails", Model.Court.Id, Model.PlayDate, hours))" />
+                    <partial name="_DayPicker" model="@(new DayPickerViewModel("Chọn sân", hoursLabel is null ? null : $"Đang tìm giờ {hoursLabel}", "CourtDetails", Model.Court.Id, Model.PlayDate, hours, Model.Days))" />
 
-                    <ul class="court-rows">
+                    @if (isAllFull)
+                    {
+                        <div class="sch-empty" role="status">
+                            <h3>@(isDayOver ? "Hôm nay đã hết giờ nhận đặt" : "Ngày này mọi sân đã kín")</h3>
+                            <p>@(isDayOver ? $"Cơ sở đóng cửa lúc {Model.Court.ClosingHour:00}:00." : Model.PlayDate.ToString("dddd, dd/MM/yyyy", culture) + " không còn giờ trống.")</p>
+                            @if (nextDate is { } freeDate)
+                            {
+                                <a class="button button--primary" href="@Url.Action("CourtDetails", "Home", new { id = Model.Court.Id, date = freeDate.ToString("yyyy-MM-dd"), selectedHours = hours })">Xem @(hoursLabel is null ? "" : $"{hoursLabel} ")ngày @ShortDate(freeDate)</a>
+                            }
+                        </div>
+                    }
+
+                    <ul class="court-rows @(isAllFull ? "court-rows--full" : "")">
                         @foreach (var item in Model.Courts)
                         {
                             var court = item.Court;
@@ -45,42 +62,68 @@
                             var isMatch = hours.Length > 0 && hours.All(hour => item.FreeHours.Contains(hour));
                             var status = isFull ? "Hết giờ trống"
                                 : hours.Length == 0 ? $"Còn {item.FreeHours.Length} giờ trống"
-                                : isMatch ? $"Trống {hoursLabel}" : $"Kín {hoursLabel}, còn {item.FreeHours.Length} giờ khác";
+                                : isMatch ? $"Trống {hoursLabel}"
+                                : hours.Any(hour => item.FreeHours.Contains(hour)) ? $"Trống một phần {hoursLabel}"
+                                : $"Kín {hoursLabel}, còn {item.FreeHours.Length} giờ khác";
                             <li class="court-row">
                                 <div class="court-row-info">
                                     <h3>@court.CourtName</h3>
                                     <p>@court.Description</p>
                                 </div>
-                                <div class="court-row-hours">
-                                    <partial name="_HourAxis" />
-                                    <partial name="_HourStrip" model="item" />
-                                    <p class="court-row-status @(isMatch ? "is-match" : isFull || hours.Length > 0 ? "is-taken" : "")">@status</p>
-                                </div>
+                                @if (!isAllFull)
+                                {
+                                    <div class="court-row-hours">
+                                        <partial name="_HourAxis" />
+                                        <partial name="_HourStrip" model="item" />
+                                        <p class="court-row-status @(isMatch ? "is-match" : isFull || hours.Length > 0 ? "is-taken" : "")">@status</p>
+                                    </div>
+                                }
                                 <div class="court-row-book">
                                     <p class="court-row-price">
-                                        <strong>@Money(court.StartingPrice)</strong>/giờ
-                                        @if (court.PeakSurcharge > 0)
+                                        @if (isMatch)
+                                        {
+                                            <strong>@Money(hours.Sum(court.PriceAt))</strong>
+                                            <span>cho @hours.Length giờ, @hoursLabel</span>
+                                        }
+                                        else
+                                        {
+                                            <strong>@Money(court.StartingPrice)</strong><text>/giờ</text>
+                                        }
+                                        @if (!isMatch && court.PeakSurcharge > 0)
                                         {
                                             <span>Từ @($"{court.PeakStartHour:00}:00"): @Money(court.PriceAt(court.PeakStartHour))</span>
                                         }
                                     </p>
-                                    <a class="button button--primary" aria-label="Chọn giờ, @court.CourtName"
-                                       href="@Url.Action("Schedule", "Home", new { id = court.Id, date = dateValue, selectedHours = hours })">
-                                        Chọn giờ <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
-                                    </a>
+                                    @if (isFull && !isAllFull && item.NextFreeDate is { } courtDate)
+                                    {
+                                        <a class="button button--outline" aria-label="Xem ngày @ShortDate(courtDate), @court.CourtName"
+                                           href="@Url.Action("Schedule", "Home", new { id = court.Id, date = courtDate.ToString("yyyy-MM-dd"), selectedHours = hours })">
+                                            Xem ngày @ShortDate(courtDate)
+                                        </a>
+                                    }
+                                    else if (!isFull)
+                                    {
+                                        <a class="button button--primary" aria-label="Chọn giờ, @court.CourtName"
+                                           href="@Url.Action("Schedule", "Home", new { id = court.Id, date = dateValue, selectedHours = hours })">
+                                            Chọn giờ <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+                                        </a>
+                                    }
                                 </div>
                             </li>
                         }
                     </ul>
 
-                    <div class="sch-legend" role="group" aria-label="Chú giải">
-                        <span><i class="swatch"></i>Còn trống</span>
-                        @if (Model.Courts.Any(item => item.Court.PeakSurcharge > 0))
-                        {
-                            <span><i class="swatch swatch--peak"></i>Còn trống, giờ cao điểm</span>
-                        }
-                        <span><i class="swatch swatch--busy"></i>Không đặt được</span>
-                    </div>
+                    @if (!isAllFull)
+                    {
+                        <div class="sch-legend" role="group" aria-label="Chú giải">
+                            <span><i class="swatch"></i>Còn trống</span>
+                            @if (Model.Courts.Any(item => item.Court.PeakSurcharge > 0))
+                            {
+                                <span><i class="swatch swatch--peak"></i>Còn trống, giờ cao điểm</span>
+                            }
+                            <span><i class="swatch swatch--busy"></i>Không đặt được</span>
+                        </div>
+                    }
                 </section>
 
                 <aside class="sch-card facility-info" aria-labelledby="facility-title">
@@ -90,6 +133,10 @@
                         <a href="https://www.google.com/maps/search/?api=1&query=@Uri.EscapeDataString($"{Model.Court.FacilityName}, {Model.Address}")" target="_blank" rel="noopener noreferrer">
                             <svg class="icon" aria-hidden="true"><use href="#i-pin"></use></svg>Xem bản đồ<span class="sr-only"> (mở tab mới)</span>
                         </a>
+                        @if (!string.IsNullOrWhiteSpace(Model.Court.Phone))
+                        {
+                            <a href="tel:@Model.Court.Phone.Replace(" ", "")"><svg class="icon" aria-hidden="true"><use href="#i-phone"></use></svg>Gọi cơ sở @Model.Court.Phone</a>
+                        }
                     </address>
                     <h3>Quy định đặt sân</h3>
                     <ul>
@@ -102,7 +149,7 @@
                         {
                             <li>Giờ cao điểm và mức phụ thu khác nhau theo từng sân, xem giá ở danh sách sân.</li>
                         }
-                        <partial name="_CancelPolicy" />
+                        <partial name="_CancelPolicy" model="Model.Court.Phone ?? string.Empty" />
                         <li>Nên đến trước 10–15 phút để nhận sân.</li>
                     </ul>
                 </aside>

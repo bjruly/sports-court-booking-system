@@ -1,3 +1,4 @@
+using SportsCourtBooking.Application.Common;
 using SportsCourtBooking.Application.Rules;
 
 namespace SportsCourtBooking.Web.Models;
@@ -37,6 +38,11 @@ public sealed class CourtCardViewModel
     public string FacilityName { get; init; } = string.Empty;
 
     public string CourtName { get; init; } = string.Empty;
+
+    /// <summary>Tên sân rút gọn, dùng ở chỗ hẹp khi tên cơ sở và môn đã hiện sẵn.</summary>
+    public string ShortName => CourtNames.Shorten(CourtName, Sport);
+
+    public string? Phone { get; init; }
 
     public string Sport { get; init; } = string.Empty;
 
@@ -85,7 +91,13 @@ public sealed class CourtScheduleViewModel
     /// <summary>Các sân cùng cơ sở (gồm cả sân đang xem) kèm giờ còn trống trong ngày, để khách so sánh.</summary>
     public IReadOnlyList<CourtAvailabilityViewModel> Courts { get; init; } = [];
 
+    public IReadOnlyList<DayOptionViewModel> Days { get; init; } = [];
+
+    /// <summary>Các giờ khách đã chọn và còn đặt được trong ngày đang xem.</summary>
     public int[] SelectedHours { get; init; } = [];
+
+    /// <summary>Các giờ khách muốn chơi, kể cả giờ không còn trống, để mang theo khi đổi ngày hoặc đổi sân.</summary>
+    public int[] RequestedHours { get; init; } = [];
 }
 
 public sealed class CourtAvailabilityViewModel
@@ -93,10 +105,25 @@ public sealed class CourtAvailabilityViewModel
     public CourtCardViewModel Court { get; init; } = new();
 
     public int[] FreeHours { get; init; } = [];
+
+    /// <summary>Các giờ khách đang tìm, được viền đậm trên dải giờ.</summary>
+    public int[] PickedHours { get; init; } = [];
+
+    /// <summary>Ngày kế tiếp sân còn giờ trống; null khi đã tới giới hạn đặt trước.</summary>
+    public DateOnly? NextFreeDate { get; init; }
 }
 
+public sealed record DayOptionViewModel(DateOnly Date, bool IsFull);
+
 /// <summary>Thanh chọn ngày dùng chung cho trang cơ sở và trang chọn giờ.</summary>
-public sealed record DayPickerViewModel(string Title, string? Hint, string Action, int CourtId, DateOnly PlayDate, int[] SelectedHours);
+public sealed record DayPickerViewModel(
+    string Title,
+    string? Hint,
+    string Action,
+    int CourtId,
+    DateOnly PlayDate,
+    int[] SelectedHours,
+    IReadOnlyList<DayOptionViewModel> Days);
 
 public sealed class CourtSlotViewModel
 {

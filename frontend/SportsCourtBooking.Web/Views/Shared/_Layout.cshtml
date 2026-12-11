@@ -7,7 +7,7 @@
     <title>@ViewData["Title"] · Sân Nhà</title>
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/user-theme.css" asp-append-version="true" />
-    <script>document.documentElement.classList.add('js'); if (localStorage.getItem('sanNha_sidebar_mini') === '1') document.documentElement.classList.add('sidebar-mini');</script>
+    <script>document.documentElement.classList.add('js'); if ((localStorage.getItem('sanNha_sidebar_mini') ?? (innerWidth <= 1180 ? '1' : '0')) === '1') document.documentElement.classList.add('sidebar-mini');</script>
     @await RenderSectionAsync("Styles", required: false)
 </head>
     @{
@@ -32,7 +32,7 @@
         <div class="app-scrim" id="appScrim"></div>
 
         <aside class="app-sidebar" id="appSidebar">
-            <button type="button" class="app-collapse" id="appCollapseBtn" aria-label="Thu gọn menu" title="Thu gọn menu">‹</button>
+            <button type="button" class="app-collapse" id="appCollapseBtn" aria-label="Thu gọn menu" title="Thu gọn menu"><svg class="icon" aria-hidden="true"><use href="#i-chevron-left"></use></svg></button>
             <a class="app-brand" asp-controller="Home" asp-action="Index" aria-label="Sân Nhà - Trang chủ">
                 <span class="app-brand-mark" aria-hidden="true">S</span>
                 <span><strong>Sân Nhà</strong><small>Đặt sân thể thao</small></span>

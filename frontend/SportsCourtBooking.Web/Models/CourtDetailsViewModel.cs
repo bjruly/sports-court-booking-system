@@ -11,5 +11,7 @@ public sealed class CourtDetailsViewModel
     /// <summary>Các sân đang hoạt động của cơ sở kèm giờ còn trống trong ngày.</summary>
     public IReadOnlyList<CourtAvailabilityViewModel> Courts { get; init; } = [];
 
+    public IReadOnlyList<DayOptionViewModel> Days { get; init; } = [];
+
     public int[] SelectedHours { get; init; } = [];
 }

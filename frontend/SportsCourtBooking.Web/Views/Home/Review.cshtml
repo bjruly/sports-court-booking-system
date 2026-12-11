@@ -28,6 +28,8 @@
         <nav class="breadcrumbs" aria-label="Đường dẫn">
             <a asp-controller="Home" asp-action="Index" asp-route-date="@dateValue">Tìm sân</a>
             <span aria-hidden="true">/</span>
+            <a href="@Url.Action("CourtDetails", "Home", new { id = Model.Court.Id, date = dateValue, selectedHours = Model.Slots.Select(slot => slot.StartHour).ToArray() })">@Model.Court.FacilityName</a>
+            <span aria-hidden="true">/</span>
             <a href="@scheduleUrl">Chọn giờ</a>
             <span aria-hidden="true">/</span>
             <span aria-current="page">Xem lại</span>
@@ -98,9 +100,9 @@
                     }
 
                     <section class="review-policy" aria-labelledby="policy-title">
-                        <h2 id="policy-title">Giữ chỗ và hủy</h2>
+                        <h2 id="policy-title">Thanh toán, giữ chỗ và hủy</h2>
                         <ul>
-                            <partial name="_CancelPolicy" />
+                            <partial name="_CancelPolicy" model="Model.Court.Phone ?? string.Empty" />
                         </ul>
                     </section>
                 </div>
@@ -109,16 +111,14 @@
                     <div class="sch-score">
                         <p class="sch-score-time">@($"{firstHour:00}:00 – {lastHour:00}:00")</p>
                         <p class="sch-score-note">@Model.Slots.Count giờ chơi</p>
-                        <p class="sch-score-where">@Model.Court.CourtName, @Model.PlayDate.ToString("dd/MM", CultureInfo.InvariantCulture)</p>
+                        <p class="sch-score-where">@Model.PlayDate.ToString("dd/MM", CultureInfo.InvariantCulture), @Model.Court.ShortName</p>
                     </div>
-                    <dl class="sch-facts">
-                        <div><dt>Sân</dt><dd>@Model.Court.CourtName</dd></div>
-                        <div><dt>Ngày</dt><dd>@Model.PlayDate.ToString("dddd, dd/MM/yyyy", culture)</dd></div>
-                        @if (Model.DiscountAmount > 0)
-                        {
+                    @if (Model.DiscountAmount > 0)
+                    {
+                        <dl class="sch-facts">
                             <div><dt>Giảm giá</dt><dd>−@Money(Model.DiscountAmount)</dd></div>
-                        }
-                    </dl>
+                        </dl>
+                    }
                     <p class="sch-total"><span>Tổng tiền</span><strong>@Money(Model.TotalPrice)</strong></p>
                     @if (isSignedIn)
                     {

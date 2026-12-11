@@ -1,30 +1,29 @@
 @using System.Globalization
 @using SportsCourtBooking.Application.Common
+@using SportsCourtBooking.Application.Rules
 @model DayPickerViewModel
 
 @{
     var culture = CultureInfo.GetCultureInfo("vi-VN");
     var today = VietnamClock.Today;
 
-    // Dải 7 ngày bắt đầu từ hôm nay; ngày xa hơn thì dời dải để ngày đang xem luôn nằm trong đó.
-    var firstDay = Model.PlayDate <= today.AddDays(6) ? today : Model.PlayDate.AddDays(-3);
-    var days = Enumerable.Range(0, 7).Select(offset => firstDay.AddDays(offset));
+    var lastDate = BookingRules.LastBookableDate(VietnamClock.Now);
 
     string ShortDay(DateOnly date) => date.DayOfWeek == DayOfWeek.Sunday ? "CN" : $"T{(int)date.DayOfWeek + 1}";
-    string? DayUrl(DateOnly date) => Url.Action(Model.Action, "Home", new
+    string? DayUrl(DateOnly date, bool keepHours = true) => Url.Action(Model.Action, "Home", new
     {
         id = Model.CourtId,
         date = date.ToString("yyyy-MM-dd"),
-        selectedHours = Model.SelectedHours
+        selectedHours = keepHours ? Model.SelectedHours : []
     });
 }
 
 <div class="sch-head">
     <div>
-        <h2 id="picker-title">@Model.Title</h2>
+        <h2 id="picker-title">@Model.Title@if (Model.Action == "Schedule") {<span class="sch-step"> Bước 1/3</span>}</h2>
         @if (Model.Hint is not null)
         {
-            <p class="sch-hint">@Model.Hint</p>
+            <p class="sch-hint">@Model.Hint@if (Model.Action == "CourtDetails") {<text> </text><a class="sch-drop-hours" href="@DayUrl(Model.PlayDate, keepHours: false)">Bỏ giờ này</a>}</p>
         }
     </div>
     <form class="sch-date" id="dateForm" asp-controller="Home" asp-action="@Model.Action" method="get">
@@ -33,7 +32,7 @@
         {
             <input type="hidden" name="selectedHours" value="@hour" />
         }
-        @if (firstDay != today)
+        @if (Model.Days.All(day => day.Date != today))
         {
             <a class="sch-today" data-keep-hours href="@DayUrl(today)">Hôm nay</a>
         }
@@ -43,20 +42,24 @@
         <span class="sch-date-field" id="dateField">
             <label for="playDate">Ngày khác</label>
             <input id="playDate" type="date" name="date" value="@Model.PlayDate.ToString("yyyy-MM-dd")"
-                   min="@today.ToString("yyyy-MM-dd")" required autocomplete="off" aria-describedby="dateStatus" />
+                   min="@today.ToString("yyyy-MM-dd")" max="@lastDate.ToString("yyyy-MM-dd")" required autocomplete="off" aria-describedby="dateStatus" />
             <button class="button button--small button--dark" type="submit">Xem</button>
         </span>
     </form>
 </div>
 
 <nav class="sch-days" aria-label="Chọn ngày chơi">
-    @foreach (var day in days)
+    @foreach (var (day, isFull) in Model.Days)
     {
-        <a class="sch-day" id="day-@day.ToString("yyyyMMdd")" data-keep-hours href="@DayUrl(day)"
-           aria-label="@(day == today ? "Hôm nay, " : "")@day.ToString("dddd, dd/MM/yyyy", culture)"
+        <a class="sch-day @(isFull ? "is-full-day" : "")" id="day-@day.ToString("yyyyMMdd")" data-keep-hours href="@DayUrl(day)"
+           aria-label="@(day == today ? "Hôm nay, " : "")@day.ToString("dddd, dd/MM/yyyy", culture)@(isFull ? ", hết giờ trống" : "")"
            aria-current="@(day == Model.PlayDate ? "date" : null)">
-            <span>@(day == today ? "Nay" : ShortDay(day))</span>
+            <span>@if (day == today) {<span class="sch-day-long">Hôm nay</span><span class="sch-day-short">Nay</span>} else {@ShortDay(day)}</span>
             <strong>@day.ToString("dd/MM", CultureInfo.InvariantCulture)</strong>
+            @if (isFull)
+            {
+                <small>Hết</small>
+            }
         </a>
     }
 </nav>
