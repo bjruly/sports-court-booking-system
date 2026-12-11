@@ -12,7 +12,6 @@
     <div class="shell shell--narrow">
         <div class="page-heading">
             <div>
-                <p class="eyebrow eyebrow--dark"><span class="eyebrow-line"></span> TÀI KHOẢN CỦA BẠN</p>
                 <h1>Lịch đặt của tôi</h1>
                 <p class="page-subtitle">@User.Identity?.Name</p>
             </div>
@@ -73,10 +72,10 @@
         @if (Model.Bookings.Count == 0)
         {
             <div class="empty-state" role="status">
-                <span class="empty-state-icon" aria-hidden="true">▦</span>
+                <span class="empty-state-icon" aria-hidden="true"><svg class="icon"><use href="#i-calendar"></use></svg></span>
                 <h3>Không có đơn đặt sân phù hợp</h3>
                 <p>Thử xóa bộ lọc hoặc chọn sân để tạo lịch đặt mới.</p>
-                <a class="text-link" asp-controller="Home" asp-action="Index">Tìm sân ngay <span aria-hidden="true">↗</span></a>
+                <a class="text-link" asp-controller="Home" asp-action="Index">Tìm sân ngay <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></a>
             </div>
         }
         else

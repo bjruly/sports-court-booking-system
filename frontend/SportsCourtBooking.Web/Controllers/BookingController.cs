@@ -125,7 +125,20 @@ public class BookingController : Controller
             || !booking.ExpiresAt.HasValue
             || booking.ExpiresAt.Value <= DateTime.UtcNow)
         {
-            TempData["ErrorMessage"] = "Đơn không còn trong thời hạn thanh toán.";
+            // Bấm Back hoặc mở lại link cũ sau khi đã xong: không được làm khách tưởng là thanh toán hỏng.
+            if (booking.IsPaid)
+            {
+                TempData["SuccessMessage"] = "Đơn này đã được thanh toán.";
+            }
+            else if (booking.PaysAtVenue)
+            {
+                TempData["SuccessMessage"] = "Đơn này đã được giữ sân, bạn trả tiền mặt khi tới nơi.";
+            }
+            else
+            {
+                TempData["ErrorMessage"] = "Đơn không còn trong thời hạn thanh toán.";
+            }
+
             return RedirectToAction(nameof(Details), new { id });
         }
 
@@ -144,8 +157,30 @@ public class BookingController : Controller
         }
 
         var result = await _paymentService.CompleteDemoPaymentAsync(id, userId.Value, method);
-        TempData[result.Success ? "SuccessMessage" : "ErrorMessage"] = result.Message;
+        // "JustBooked" mở màn chúc mừng trên vé, chỉ một lần ngay sau khi đặt xong.
+        TempData[result.Success ? "JustBooked" : "ErrorMessage"] = result.Message;
         return RedirectToAction(nameof(Details), new { id });
+    }
+
+    // Tệp .ics để thêm giờ chơi vào lịch của điện thoại hoặc máy tính.
+    [Authorize]
+    [HttpGet]
+    public async Task<IActionResult> Calendar(int id)
+    {
+        var userId = User.GetUserId();
+        if (userId is null)
+        {
+            return Challenge();
+        }
+
+        var booking = await _bookingService.GetOwnBookingAsync(id, userId.Value);
+        if (booking is null || booking.Status != BookingStatus.Confirmed)
+        {
+            return NotFound();
+        }
+
+        var content = System.Text.Encoding.UTF8.GetBytes(CalendarInvite.Create(booking, DateTime.UtcNow));
+        return File(content, "text/calendar; charset=utf-8", $"dat-san-{id}.ics");
     }
 
     [Authorize]
@@ -235,7 +270,7 @@ public class BookingController : Controller
     [Authorize]
 [HttpPost]
 [ValidateAntiForgeryToken]
-public async Task<IActionResult> CancelMy(int id)
+public async Task<IActionResult> CancelMy(int id, bool rebook = false)
 {
     var userId = User.GetUserId();
 
@@ -262,6 +297,16 @@ public async Task<IActionResult> CancelMy(int id)
     if (result.Success)
     {
         TempData["SuccessMessage"] = result.Message;
+        if (rebook)
+        {
+            // "Đổi giờ" ở bước thanh toán: nhả giờ cũ rồi mở lại lịch với đúng các giờ đó.
+            return RedirectToAction("Schedule", "Home", new
+            {
+                id = booking.CourtId,
+                date = booking.BookingDate.ToString("yyyy-MM-dd"),
+                selectedHours = Enumerable.Range(booking.StartTime.Hour, booking.EndTime.Hour - booking.StartTime.Hour).ToArray()
+            });
+        }
     }
     else
     {

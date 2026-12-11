@@ -478,12 +478,37 @@ public class HomeController : Controller
             .Where(booking => booking.Status is not (BookingStatus.Cancelled or BookingStatus.Expired))
             .ToArray();
 
-    public IActionResult Login(string? returnUrl)
+    public async Task<IActionResult> Login(string? returnUrl)
     {
+        var localUrl = Url.IsLocalUrl(returnUrl) ? returnUrl : null;
         return View(new AccountPrototypeViewModel
         {
-            ReturnUrl = Url.IsLocalUrl(returnUrl) ? returnUrl : null
+            ReturnUrl = localUrl,
+            PendingBooking = await DescribePendingBookingAsync(localUrl)
         });
+    }
+
+    // Khách được mời đăng nhập giữa chừng: nhắc lại lịch đang đặt để yên tâm là không mất.
+    private async Task<string?> DescribePendingBookingAsync(string? returnUrl)
+    {
+        var parts = returnUrl?.Split('?', 2);
+        if (parts is not { Length: 2 }
+            || !parts[0].StartsWith("/Home/Review/", StringComparison.OrdinalIgnoreCase)
+            || !int.TryParse(parts[0].Split('/')[^1], out var courtId))
+        {
+            return null;
+        }
+
+        var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(parts[1]);
+        var requested = query["selectedHours"].Select(value => int.TryParse(value, out var hour) ? hour : -1);
+        if (!DateOnly.TryParseExact(query["date"], "yyyy-MM-dd", out var date)
+            || !BookingRules.TryNormalizeHours(requested, out var hours, out _)
+            || await _courtService.GetCourtByIdAsync(courtId) is not { } court)
+        {
+            return null;
+        }
+
+        return $"{court.Name}, {HourRange.Format(hours)}, {date:dd/MM}";
     }
 
     public IActionResult Register(string? returnUrl)
@@ -528,7 +553,6 @@ public class HomeController : Controller
     private async Task<IReadOnlyList<CourtCardViewModel>> LoadCourtCardsFromDbAsync(bool homeCatalogOnly = false)
     {
         var dbCourts = await _courtService.GetAllCourtsAsync(onlyActive: true);
-        var visualClasses = new[] { "court-visual--green", "court-visual--blue", "court-visual--orange" };
 
         if (homeCatalogOnly)
         {
@@ -538,7 +562,6 @@ public class HomeController : Controller
                 .ToList();
 
             var cards = new List<CourtCardViewModel>();
-            int cardIndex = 0;
 
             foreach (var group in facilityGroups)
             {
@@ -574,19 +597,17 @@ public class HomeController : Controller
                     PeakStartHour = primaryCourt.PeakStartHour,
                     PeakSurcharge = primaryCourt.PeakSurcharge,
                     Description = primaryCourt.Description ?? "Không gian thoáng, sân đạt chuẩn thi đấu.",
-                    VisualClass = visualClasses[cardIndex % visualClasses.Length],
+                    VisualClass = $"court-visual--{CourtArt.Kind(primaryCourt.CourtTypeName ?? string.Empty)}",
                     CourtIds = groupList.Select(c => c.Id).ToArray(),
                     CourtCount = groupList.Count,
                     CourtNamesSummary = courtNamesSummary
                 });
-
-                cardIndex++;
             }
 
             return cards;
         }
 
-        return dbCourts.Select((c, index) =>
+        return dbCourts.Select(c =>
         {
             var district = string.IsNullOrWhiteSpace(c.District) ? "TP. Hồ Chí Minh" : c.District;
             var facilityName = !string.IsNullOrWhiteSpace(c.FacilityName) ? c.FacilityName : c.Location;
@@ -608,7 +629,7 @@ public class HomeController : Controller
                 PeakSurcharge = c.PeakSurcharge,
                 Phone = c.FacilityPhone,
                 Description = c.Description ?? "Không gian thoáng, sân đạt chuẩn thi đấu.",
-                VisualClass = visualClasses[index % visualClasses.Length],
+                VisualClass = $"court-visual--{CourtArt.Kind(c.CourtTypeName ?? string.Empty)}",
                 CourtIds = [c.Id],
                 CourtCount = 1,
                 CourtNamesSummary = c.Name

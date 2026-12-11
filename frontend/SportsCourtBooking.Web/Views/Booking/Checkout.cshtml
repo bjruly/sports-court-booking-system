@@ -10,43 +10,107 @@
     // BookingController.Checkout chỉ mở trang này khi đơn còn trong thời gian giữ chỗ.
     var deadline = VietnamClock.ToVietnamTime(Model.ExpiresAt!.Value);
     var secondsLeft = Math.Max(0, (int)(Model.ExpiresAt.Value - DateTime.UtcNow).TotalSeconds);
+    var holdSeconds = SportsCourtBooking.Domain.Entities.Booking.PendingExpirationMinutes * 60;
+    var hourCount = Model.EndTime.Hour - Model.StartTime.Hour;
+    var hours = Enumerable.Range(Model.StartTime.Hour, hourCount).ToArray();
+    var timeRange = HourRange.Format(Model.StartTime.Hour, Model.EndTime.Hour);
+    string Money(decimal value) => $"{value.ToString("N0", culture)}₫";
+
+    var methods = new[]
+    {
+        (Value: PaymentMethodType.VNPayDemo, Name: "VNPay", Note: "Thẻ ngân hàng hoặc quét mã"),
+        (Value: PaymentMethodType.MoMoDemo, Name: "MoMo", Note: "Ví điện tử MoMo"),
+        (Value: PaymentMethodType.BankTransferDemo, Name: "Chuyển khoản", Note: "Từ ứng dụng ngân hàng"),
+        (Value: PaymentMethodType.CashAtVenue, Name: "Tiền mặt tại sân", Note: $"Sân được giữ ngay, bạn trả {Money(Model.TotalPrice)} khi tới nơi")
+    };
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/booking-flow.css" asp-append-version="true" />
 }
 
 <section class="page-section">
     <div class="shell shell--narrow">
+        <nav class="breadcrumbs" aria-label="Đường dẫn">
+            <a asp-controller="Booking" asp-action="My">Lịch đặt của tôi</a>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page">Thanh toán đơn #@Model.Id</span>
+        </nav>
+
         <div class="page-heading">
-            <div>
-                <h1>Thanh toán</h1>
-                <p class="page-subtitle">Đơn #@Model.Id · @Model.CourtName · @Model.BookingDate.ToString("dddd, dd/MM/yyyy", culture) · <span class="nowrap">@HourRange.Format(Model.StartTime.Hour, Model.EndTime.Hour)</span></p>
-            </div>
+            <h1>Thanh toán</h1>
             <partial name="_BookingSteps" model="3" />
         </div>
 
-        <div class="hold" id="hold" data-seconds="@secondsLeft">
-            <p role="status" id="holdText">Đã giữ chỗ cho bạn. Thanh toán trước <strong>@deadline.ToString("HH:mm")</strong> để không mất sân.</p>
-            <p class="hold-clock" role="timer" aria-label="Thời gian giữ chỗ còn lại"><span id="holdClock">@($"{secondsLeft / 60:00}:{secondsLeft % 60:00}")</span></p>
-            <a class="button button--outline" id="holdRetry" hidden href="@Url.Action("Schedule", "Home", new { id = Model.CourtId, date = Model.BookingDate.ToString("yyyy-MM-dd"), selectedHours = Enumerable.Range(Model.StartTime.Hour, Model.EndTime.Hour - Model.StartTime.Hour).ToArray() })">Chọn lại giờ</a>
-        </div>
-
-        <div class="booking-table-wrap">
-            <div class="booking-detail-panel">
-                <h2>Tổng thanh toán: @Model.TotalPrice.ToString("N0", culture)₫</h2>
-                <p>Chọn phương thức thanh toán. Giao dịch được ghi nhận trên hệ thống; hiện chưa kết nối ngân hàng.</p>
-
-                <form asp-action="DemoPayment" asp-route-id="@Model.Id" method="post" id="paymentForm" data-once="Đang xử lý…">
-                    @Html.AntiForgeryToken()
-                    <fieldset class="payment-method-list">
-                        <legend>Phương thức thanh toán</legend>
-                        <label><input type="radio" name="method" value="@PaymentMethodType.VNPayDemo" checked /> VNPay</label>
-                        <label><input type="radio" name="method" value="@PaymentMethodType.MoMoDemo" /> MoMo</label>
-                        <label><input type="radio" name="method" value="@PaymentMethodType.BankTransferDemo" /> Chuyển khoản</label>
-                        <label><input type="radio" name="method" value="@PaymentMethodType.CashAtVenue" /> Tiền mặt tại sân</label>
-                    </fieldset>
-                    <div class="checkout-actions">
-                        <button class="button button--primary" type="submit">Xác nhận thanh toán</button>
-                        <a class="button button--outline" asp-action="Details" asp-route-id="@Model.Id">Xem đơn</a>
+        <div class="sch">
+            <div class="sch-layout">
+                <div class="sch-card checkout-sheet">
+                    <div class="hold" id="hold" data-seconds="@secondsLeft" data-total="@holdSeconds">
+                        <div class="hold-ring" role="timer" aria-label="Thời gian giữ chỗ còn lại">
+                            <svg viewBox="0 0 64 64" aria-hidden="true">
+                                <circle cx="32" cy="32" r="28" />
+                                <circle class="hold-ring-left" id="holdRing" cx="32" cy="32" r="28" pathLength="100" style="--left: @((secondsLeft * 100.0 / holdSeconds).ToString("0.##", CultureInfo.InvariantCulture))" />
+                            </svg>
+                            <span id="holdClock">@($"{secondsLeft / 60:00}:{secondsLeft % 60:00}")</span>
+                        </div>
+                        <div class="hold-copy">
+                            <p role="status" id="holdText">Đã giữ chỗ cho bạn. Chọn cách trả tiền trước <strong>@deadline.ToString("HH:mm")</strong> để không mất sân.</p>
+                            <a class="button button--outline" id="holdRetry" hidden href="@Url.Action("Schedule", "Home", new { id = Model.CourtId, date = Model.BookingDate.ToString("yyyy-MM-dd"), selectedHours = hours })">Chọn lại giờ</a>
+                        </div>
                     </div>
-                </form>
+
+                    <form asp-action="DemoPayment" asp-route-id="@Model.Id" method="post" id="paymentForm" data-once="Đang xử lý…">
+                        <fieldset class="pay-methods" id="payMethods">
+                            <legend>Chọn cách trả tiền</legend>
+                            @foreach (var method in methods)
+                            {
+                                var isCash = method.Value == PaymentMethodType.CashAtVenue;
+                                <label class="pay-method">
+                                    <input type="radio" name="method" value="@method.Value" checked="@(method.Value == PaymentMethodType.VNPayDemo)"
+                                           data-label="@(isCash ? "Giữ sân, trả tại sân" : "Thanh toán")" data-short="@(isCash ? "Giữ sân" : "Thanh toán")" />
+                                    <span><strong>@method.Name</strong><small>@method.Note</small></span>
+                                    <svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>
+                                </label>
+                            }
+                        </fieldset>
+                    </form>
+                    <p class="pay-note">VNPay, MoMo và chuyển khoản đang là bản thử nghiệm, bạn sẽ không bị trừ tiền.</p>
+
+                    <div class="checkout-exits">
+                        <form asp-action="CancelMy" asp-route-id="@Model.Id" asp-route-rebook="true" method="post"
+                              data-confirm="Nhả giờ @timeRange để chọn giờ khác? Trong lúc chọn lại, người khác có thể đặt mất giờ này.">
+                            <button class="link-button" type="submit">Đổi giờ</button>
+                        </form>
+                        <form asp-action="CancelMy" asp-route-id="@Model.Id" method="post"
+                              data-confirm="Hủy đơn này? Giờ @timeRange sẽ được mở lại cho người khác.">
+                            <button class="link-button" type="submit">Hủy đơn</button>
+                        </form>
+                        <a class="link-button" asp-action="Details" asp-route-id="@Model.Id">Xem đơn</a>
+                    </div>
+                </div>
+
+                <aside class="sch-summary has-selection" aria-label="Đơn của bạn">
+                    <div class="sch-score">
+                        <partial name="_CourtArt" model="Model.Sport" />
+                        <p class="sch-score-time">@timeRange</p>
+                        <p class="sch-score-note">@hourCount giờ chơi</p>
+                        <p class="sch-score-where">@Model.BookingDate.ToString("dd/MM", CultureInfo.InvariantCulture), @CourtNames.Shorten(Model.CourtName, Model.Sport)</p>
+                    </div>
+                    <dl class="sch-facts">
+                        <div><dt>Sân</dt><dd>@Model.CourtName</dd></div>
+                        <div><dt>Ngày</dt><dd>@Model.BookingDate.ToString("dddd, dd/MM/yyyy", culture)</dd></div>
+                        @if (Model.DiscountAmount > 0)
+                        {
+                            <div><dt>Mã @Model.VoucherCode</dt><dd>−@Money(Model.DiscountAmount)</dd></div>
+                        }
+                    </dl>
+                    <p class="sch-total"><span>Tổng tiền</span><strong>@Money(Model.TotalPrice)</strong></p>
+                    <div class="sch-action">
+                        <button class="button button--primary sch-continue" id="payButton" type="submit" form="paymentForm">
+                            <span id="payLabel">Thanh toán</span> <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+                        </button>
+                    </div>
+                </aside>
             </div>
         </div>
     </div>

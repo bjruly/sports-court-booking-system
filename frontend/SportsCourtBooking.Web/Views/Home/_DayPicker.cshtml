@@ -18,6 +18,10 @@
     });
 }
 
+@if (Model.Action == "Schedule")
+{
+    <a class="sch-skip" href="#slotSelectionForm">Tới lưới giờ</a>
+}
 <div class="sch-head">
     <div>
         <h2 id="picker-title">@Model.Title@if (Model.Action == "Schedule") {<span class="sch-step"> Bước 1/3</span>}</h2>

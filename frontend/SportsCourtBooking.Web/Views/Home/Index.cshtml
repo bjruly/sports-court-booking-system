@@ -149,9 +149,7 @@
                             <div class="court-visual @court.VisualClass" aria-hidden="true">
                                 <span class="visual-tag"><svg class="icon"><use href="@GetSportIcon(court.Sport)"></use></svg></span>
                                 <span class="visual-number">@Html.Raw(GetSportVisualHtml(court.Sport))</span>
-                                <span class="visual-lines"></span>
-                                <span class="visual-corner visual-corner--one"></span>
-                                <span class="visual-corner visual-corner--two"></span>
+                                <partial name="_CourtArt" model="court.Sport" />
                             </div>
                             <div class="court-card-body">
                                 <div class="court-card-title-row">

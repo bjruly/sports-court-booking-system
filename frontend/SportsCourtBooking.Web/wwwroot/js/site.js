@@ -40,6 +40,12 @@
         }
     });
 
+    // ── Việc không lấy lại được thì hỏi trước khi gửi ──
+    document.addEventListener('submit', event => {
+        const question = event.target.dataset.confirm;
+        if (question && !window.confirm(question)) event.preventDefault();
+    });
+
     // ── Hiện dần các khối khi cuộn tới ──
     const reveals = document.querySelectorAll('.reveal');
     if (reduceMotion || !('IntersectionObserver' in window)) {

@@ -1,8 +1,26 @@
-// Các trang của luồng đặt sân: cơ sở (CourtDetails), chọn giờ (Schedule), xem lại (Review), thanh toán (Checkout).
+// Các trang của luồng đặt sân: cơ sở (CourtDetails), chọn giờ (Schedule), xem lại (Review), thanh toán (Checkout), vé (Details).
+
+// ── Xem lại: mã đã gõ mà chưa bấm Áp dụng thì áp dụng trước, để khách thấy giá mới rồi mới xác nhận ──
+(() => {
+    const input = document.getElementById("voucherCode");
+    const confirmForm = document.getElementById("confirmForm");
+    if (!input || !confirmForm) return;
+
+    const rejected = input.defaultValue.trim().toUpperCase();
+    confirmForm.addEventListener("submit", event => {
+        const code = input.value.trim().toUpperCase();
+        if (!code || code === rejected) return;
+
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        input.form.requestSubmit();
+    });
+})();
 
 // ── Giữ chỗ, thanh toán: bấm đúp chỉ gửi một lần ──
 document.querySelectorAll("form[data-once]").forEach(form => {
-    const button = form.querySelector('[type="submit"]');
+    const button = form.querySelector('[type="submit"]')
+        ?? document.querySelector(`[type="submit"][form="${form.getAttribute("id")}"]`);
     const label = button.querySelector("span") ?? button;
     const original = label.innerHTML;
     let isSent = false;
@@ -33,24 +51,73 @@ document.querySelectorAll("form[data-once]").forEach(form => {
     if (!hold) return;
 
     const clock = document.getElementById("holdClock");
+    const ring = document.getElementById("holdRing");
+    const text = document.getElementById("holdText");
+    const retry = document.getElementById("holdRetry");
+    const methods = document.getElementById("payMethods");
+    const payButton = document.getElementById("payButton");
+    const payLabel = document.getElementById("payLabel");
+    const holdSeconds = Number(hold.dataset.total);
     const endsAt = Date.now() + Number(hold.dataset.seconds) * 1000;
     const twoDigits = value => String(value).padStart(2, "0");
 
     function tick() {
         const left = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
         clock.textContent = `${twoDigits(Math.floor(left / 60))}:${twoDigits(left % 60)}`;
-        hold.classList.toggle("is-urgent", left <= 120);
-        if (left > 0) return;
+        ring.style.setProperty("--left", String(left / holdSeconds * 100));
+        if (left > 0) {
+            if (left <= 120 && !hold.classList.contains("is-urgent")) {
+                hold.classList.add("is-urgent");
+                text.textContent = `Chỉ còn ${left > 60 ? "2 phút" : "1 phút"}. Chọn cách trả tiền ngay để không mất sân.`;
+            }
+            return;
+        }
 
         clearInterval(timer);
-        document.getElementById("holdText").textContent = "Đã hết thời gian giữ chỗ nên đơn này không thanh toán được nữa.";
-        document.getElementById("holdRetry").hidden = false;
-        document.getElementById("paymentForm").inert = true;
+        hold.classList.add("is-urgent");
+        text.textContent = "Đã hết thời gian giữ chỗ nên đơn này không thanh toán được nữa.";
+        const wasPaying = methods.contains(document.activeElement) || document.activeElement === payButton;
+        retry.hidden = false;
+        methods.disabled = true;
+        payButton.disabled = true;
+        document.querySelectorAll(".checkout-exits form").forEach(form => { form.hidden = true; });
+        if (wasPaying) retry.focus();
     }
 
+    // Trả tiền mặt thì chưa trả gì ở bước này: nút nói đúng việc sắp xảy ra.
+    function describePayment() {
+        const { short, label } = methods.querySelector(":checked").dataset;
+        const more = document.createElement("span");
+        more.className = "sch-continue-more";
+        more.textContent = label.slice(short.length);
+        payLabel.replaceChildren(short, more);
+    }
+
+    methods.addEventListener("change", describePayment);
+    window.addEventListener("pageshow", describePayment);
     const timer = setInterval(tick, 1000);
     tick();
 })();
+
+// ── Vé: gửi lịch chơi cho bạn bè ──
+document.getElementById("shareTicket")?.addEventListener("click", async event => {
+    const { title, text, url } = event.currentTarget.dataset;
+    const label = event.currentTarget.querySelector("span");
+    if (navigator.share) {
+        // Khách đóng bảng chia sẻ cũng báo lỗi, không cần nói gì thêm.
+        await navigator.share({ title, text, url }).catch(() => {});
+        return;
+    }
+
+    label.dataset.original ??= label.textContent;
+    try {
+        await navigator.clipboard.writeText(`${text} ${url}`);
+        label.textContent = "Đã chép, dán để gửi";
+    } catch {
+        label.textContent = "Không chép được";
+    }
+    setTimeout(() => { label.textContent = label.dataset.original; }, 3000);
+});
 
 // ── Xem lại: áp dụng hoặc bỏ mã thì quay về đúng chỗ ô mã ──
 (() => {
@@ -63,6 +130,8 @@ document.querySelectorAll("form[data-once]").forEach(form => {
     if (!result || !sessionStorage.getItem(VOUCHER_KEY)) return;
 
     sessionStorage.removeItem(VOUCHER_KEY);
+    const total = document.querySelector("[data-roll-from]")?.dataset;
+    if (total && total.rollFrom !== total.rollTo) document.documentElement.classList.add("has-new-voucher");
     const target = document.getElementById("voucherError") ? document.getElementById("voucherCode") : result;
     target.focus({ preventScroll: true });
     target.scrollIntoView({ block: "center", behavior: "instant" });
@@ -216,6 +285,8 @@ let isPlaceRestored = false;
     // Giờ mang theo khi đổi ngày, đổi sân: giờ khách yêu cầu (kể cả giờ vừa kín) cho tới khi khách tự chọn lại.
     let carried = requestedHours;
     let messageTimer;
+    let leaveTimer;
+    let lastTotal = 0;
     let runAction;
 
     const hourOf = slot => Number(slot.dataset.hour);
@@ -229,7 +300,8 @@ let isPlaceRestored = false;
 
     function hideMessage() {
         clearTimeout(messageTimer);
-        message.classList.remove("is-shown");
+        clearTimeout(leaveTimer);
+        message.classList.remove("is-shown", "is-leaving");
         messageText.textContent = "";
         messageAction.hidden = true;
     }
@@ -238,12 +310,17 @@ let isPlaceRestored = false;
     function scheduleHide() {
         clearTimeout(messageTimer);
         messageTimer = setTimeout(() => {
-            if (message.matches(":hover, :focus-within")) scheduleHide();
-            else hideMessage();
+            if (message.matches(":hover, :focus-within")) {
+                scheduleHide();
+                return;
+            }
+            message.classList.add("is-leaving");
+            leaveTimer = setTimeout(hideMessage, 160);
         }, 8000);
     }
 
     function showMessage(text, action) {
+        hideMessage();
         messageText.textContent = text;
         messageAction.hidden = !action;
         messageAction.textContent = action?.label ?? "";
@@ -270,16 +347,18 @@ let isPlaceRestored = false;
         return url.href;
     }
 
+    const courtTotal = ({ dataset }, hours) => hours.reduce((sum, hour) =>
+        sum + Number(dataset.price) + (hour >= Number(dataset.peakStart) ? Number(dataset.peakSurcharge) : 0), 0);
+
     function showCourts(hours) {
         courtLinks.forEach(link => {
-            const { free, label, priceLabel, price, peakStart, peakSurcharge: surcharge } = link.dataset;
+            const { free, label, priceLabel } = link.dataset;
             const freeHours = free.split(",").filter(Boolean).map(Number);
             const fits = hours.length > 0 && hours.every(hour => freeHours.includes(hour));
-            const total = hours.reduce((sum, hour) =>
-                sum + Number(price) + (hour >= Number(peakStart) ? Number(surcharge) : 0), 0);
+            const total = courtTotal(link, hours);
 
             link.querySelector(".sch-court-free").textContent = hours.length === 0 ? label
-                : fits ? `Trống ${range(hours)}`
+                : fits ? "Trống giờ này"
                 : hours.some(hour => freeHours.includes(hour)) ? "Trống một phần" : "Kín giờ này";
             link.querySelector(".sch-court-price").textContent = fits ? money(total) : priceLabel;
             link.classList.toggle("is-match", fits);
@@ -294,7 +373,7 @@ let isPlaceRestored = false;
         slots.forEach(slot => { slot.tabIndex = slot === target ? 0 : -1; });
     }
 
-    function render(announce = true) {
+    function render(announce = true, change = { before: [] }) {
         const hours = selectedHours();
         const picked = slots.filter(slot => selected.has(hourOf(slot)));
         const total = picked.reduce((sum, slot) => sum + Number(slot.dataset.price), 0);
@@ -306,7 +385,9 @@ let isPlaceRestored = false;
 
         rangeText.textContent = hours.length ? range(hours) : empty.range;
         durationText.textContent = hours.length === 0 ? empty.duration
-            : `${hours.length} giờ chơi${isFull ? ", đã đủ mức tối đa" : ""}`;
+            : isFull ? `${hours.length} giờ chơi, đã đủ mức tối đa`
+            : hours.length === 1 && isFree(hours[0] + 1) ? "1 giờ chơi, bấm thêm để chơi lâu hơn"
+            : `${hours.length} giờ chơi`;
         totalLabel.textContent = hours.length ? "Tạm tính" : empty.label;
         totalHours.textContent = hours.length ? `${hours.length} giờ` : "";
         totalText.textContent = hours.length ? money(total) : empty.total;
@@ -314,6 +395,8 @@ let isPlaceRestored = false;
         peakTotal.textContent = money(surcharge);
         clearButton.hidden = hours.length === 0;
         summary.classList.toggle("has-selection", hours.length > 0);
+        // Vạch sân trên tấm lịch hiện dần theo số giờ đã chọn.
+        summary.style.setProperty("--drawn", String(isFull ? 1 : hours.length * .12));
         showCourts(carried);
 
         // Đổi sân, đổi ngày hay tải lại trang vẫn mang theo giờ đang chọn.
@@ -326,7 +409,10 @@ let isPlaceRestored = false;
             live.textContent = hours.length
                 ? `Đã chọn ${range(hours)}, ${hours.length} giờ, tạm tính ${number.format(total)} đồng.`
                 : "Chưa chọn giờ.";
+            // motion.js nghe sự kiện này để cho bóng bay và tiền chạy.
+            document.dispatchEvent(new CustomEvent("san:chon", { detail: { ...change, hours, total, lastTotal } }));
         }
+        lastTotal = total;
     }
 
     function select(hours) {
@@ -335,10 +421,11 @@ let isPlaceRestored = false;
         carried = hours;
     }
 
-    function apply(hours) {
+    function apply(hours, tapped) {
+        const before = selectedHours();
         hideMessage();
         select(hours);
-        render();
+        render(true, { before, tapped });
     }
 
     function pick(hour, slot) {
@@ -347,7 +434,7 @@ let isPlaceRestored = false;
         const last = hours[hours.length - 1];
 
         if (hours.length === 0) {
-            apply([hour]);
+            apply([hour], slot);
         } else if (hour === first || hour === last) {
             apply(hours.filter(item => item !== hour));
         } else if (selected.has(hour)) {
@@ -360,9 +447,9 @@ let isPlaceRestored = false;
             const wanted = span(Math.min(first, hour), Math.max(last, hour));
             const isTooLong = wanted.length > maxHours;
             if (!isTooLong && wanted.every(isFree)) {
-                apply(wanted);
+                apply(wanted, slot);
             } else if (hours.length === 1) {
-                apply([hour]);
+                apply([hour], slot);
                 showMessage(isTooLong
                     ? `Đã chuyển sang ${clock(hour)}. Mỗi lượt tối đa ${maxHours} giờ liền nhau.`
                     : `Đã chuyển sang ${clock(hour)} vì ở giữa có giờ đã kín.`,
@@ -370,8 +457,8 @@ let isPlaceRestored = false;
             } else {
                 // Khoảng đã chọn không bao giờ mất vì một lần bấm nhầm: khách tự quyết định có chọn lại hay không.
                 showMessage(isTooLong
-                    ? `Vẫn giữ ${range(hours)}. Mỗi lượt tối đa ${maxHours} giờ liền nhau.`
-                    : `Vẫn giữ ${range(hours)}. Ở giữa có giờ đã kín.`,
+                    ? `Bạn vẫn đang chọn ${range(hours)}. Mỗi lượt tối đa ${maxHours} giờ liền nhau.`
+                    : `Bạn vẫn đang chọn ${range(hours)}. Ở giữa có giờ đã kín.`,
                     { label: `Chọn lại từ ${clock(hour)}`, run: () => apply([hour]) });
                 slot.classList.add("is-rejected");
                 setTimeout(() => slot.classList.remove("is-rejected"), 400);
@@ -388,25 +475,32 @@ let isPlaceRestored = false;
             return;
         }
 
-        const courtFreeAt = hours => courtLinks.find(link => !link.hasAttribute("aria-current")
-            && hours.every(item => link.dataset.free.split(",").includes(String(item))));
+        // Nhiều sân cùng trống thì gợi ý sân có giá gần sân đang xem nhất.
+        const here = courtLinks.find(link => link.hasAttribute("aria-current"));
+        const priceGap = (link, hours) => courtTotal(link, hours) - courtTotal(here, hours);
+        const courtFreeAt = hours => courtLinks
+            .filter(link => link !== here && hours.every(item => link.dataset.free.split(",").includes(String(item))))
+            .sort((a, b) => Math.abs(priceGap(a, hours)) - Math.abs(priceGap(b, hours)))[0];
         // Đang chọn dở thì ưu tiên sân trống luôn cả khoảng, không thì chỉ cần trống giờ vừa bấm.
         const hours = selectedHours();
         const wanted = hours.length ? span(Math.min(hours[0], hour), Math.max(hours[hours.length - 1], hour)) : [hour];
         const fits = wanted.length <= maxHours && courtFreeAt(wanted);
         const link = fits || courtFreeAt([hour]);
         const target = fits ? wanted : [hour];
-        const name = link?.dataset.name.replace(/\s*\(.*\)$/, "");
-        showMessage(link
-            ? `${clock(hour)} đã có người đặt. ${name} còn trống${target.length > 1 ? ` ${range(target)}` : ""}.`
-            : `${clock(hour)} đã có người đặt${courtLinks.length ? " ở mọi sân" : ""}. Chọn giờ khác hoặc ngày khác.`,
-            link && {
-                label: `Sang ${name}`,
-                run: () => {
-                    link.href = withHours(link.href, target);
-                    link.click();
-                }
-            });
+        if (!link) {
+            showMessage(`${clock(hour)} đã có người đặt${courtLinks.length ? " ở mọi sân" : ""}. Chọn giờ khác hoặc ngày khác.`);
+            return;
+        }
+
+        const gap = priceGap(link, target);
+        const gapText = gap === 0 ? "cùng giá" : `${gap > 0 ? "đắt" : "rẻ"} hơn ${money(Math.abs(gap))}`;
+        showMessage(`${clock(hour)} đã có người đặt. ${link.dataset.name} còn trống${target.length > 1 ? ` ${range(target)}` : ""}, ${gapText}.`, {
+            label: `Sang ${link.dataset.name.replace(/\s*\(.*\)$/, "")}`,
+            run: () => {
+                link.href = withHours(link.href, target);
+                link.click();
+            }
+        });
     }
 
     function neighbour(slot, key) {

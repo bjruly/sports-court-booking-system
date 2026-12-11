@@ -1,4 +1,5 @@
 @using System.Globalization
+@using SportsCourtBooking.Application.Common
 @using SportsCourtBooking.Application.DTOs
 @using SportsCourtBooking.Domain.Enums
 @using SportsCourtBooking.Web.Models
@@ -35,187 +36,150 @@
         && Model.PaymentStatus == PaymentStatus.Unpaid
         && Model.ExpiresAt.HasValue
         && Model.ExpiresAt.Value > nowUtc;
+
+    var justBooked = TempData["JustBooked"] as string;
+    var startsAt = Model.BookingDate.ToDateTime(Model.StartTime);
+    var isUpcoming = Model.Status == BookingStatus.Confirmed && startsAt > nowVietnam;
+    var isVoid = Model.Status is BookingStatus.Cancelled or BookingStatus.Expired;
+    var hourCount = Model.EndTime.Hour - Model.StartTime.Hour;
+    var timeRange = HourRange.Format(Model.StartTime.Hour, Model.EndTime.Hour);
+    var facilityName = string.IsNullOrWhiteSpace(Model.FacilityName) ? Model.Location : Model.FacilityName;
+    var address = string.IsNullOrWhiteSpace(Model.FacilityAddress) ? Model.Location : Model.FacilityAddress;
+    // Có số nhà thì tìm theo địa chỉ cho đúng chỗ; chỉ có quận thì thêm tên cơ sở.
+    var mapQuery = address.Length > 0 && char.IsDigit(address[0]) ? address : $"{facilityName}, {address}";
+    var mapUrl = $"https://www.google.com/maps/search/?api=1&query={Uri.EscapeDataString(mapQuery)}";
+    var stamp = Model.Status switch
+    {
+        BookingStatus.Pending => canPay ? "Chờ trả tiền" : "Chờ xác nhận",
+        BookingStatus.Confirmed => Model.CheckInAt.HasValue ? "Đã nhận sân" : "Đã giữ sân",
+        BookingStatus.Completed => "Đã chơi",
+        BookingStatus.Expired => "Hết hạn",
+        _ => "Đã hủy"
+    };
+    var payLine = Model.PaysAtVenue ? "Trả tiền mặt khi tới sân"
+        : Model.IsPaid ? $"Đã thanh toán, {PaymentStatusDisplay.MethodLabel(Model.PaymentMethod)}"
+        : PaymentStatusDisplay.Label(Model.PaymentStatus);
+    string Money(decimal value) => $"{value.ToString("N0", culture)}₫";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/booking-flow.css" asp-append-version="true" />
 }
 
 <section class="page-section">
-    <div class="shell shell--narrow">
+    <div class="shell shell--ticket">
+        <nav class="breadcrumbs" aria-label="Đường dẫn">
+            <a asp-controller="Booking" asp-action="My">Lịch đặt của tôi</a>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page">Đơn #@Model.Id</span>
+        </nav>
 
         <div class="page-heading">
-            <div>
-                <h1>Chi tiết đơn #@Model.Id</h1>
-                <p class="page-subtitle">@Model.CustomerName</p>
-            </div>
-
-            <a class="button button--outline"
-               asp-controller="Booking"
-               asp-action="My">
-                Quay lại lịch đặt
-            </a>
+            <h1>@(justBooked is null ? $"Đơn #{Model.Id}" : "Xong rồi, hẹn bạn ở sân")</h1>
         </div>
-
-        @if (Model.Status == BookingStatus.Cancelled)
+        @if (justBooked is not null)
         {
-            if (PaymentStatusRules.IsRefunded(Model.PaymentStatus)
-                || Model.RefundStatus == RefundStatus.Completed)
-            {
-                <div class="alert alert--info" style="margin-bottom: 20px; padding: 14px 18px; background: rgba(34, 197, 94, 0.1); border: 1px solid rgba(34, 197, 94, 0.3); border-radius: 8px; color: #166534;">
-                    <strong>Thông báo hoàn tiền:</strong> Đơn đặt sân này đã được hủy và hoàn trả @((Model.RefundedAmount.HasValue && Model.RefundedAmount > 0 ? Model.RefundedAmount.Value : Model.TotalPrice).ToString("N0", culture))₫ thành công.
-                </div>
-            }
-            else
-            {
-                <div class="alert alert--warning" style="margin-bottom: 20px; padding: 14px 18px; background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 8px; color: #92400e;">
-                    <strong>Thông báo hủy đơn:</strong> Đơn đặt sân này đã được hủy. Khung giờ đã được mở lại.
-                </div>
-            }
+            <p class="sr-only" role="status">@justBooked</p>
         }
 
-        <div class="booking-table-wrap">
-            <table class="booking-table">
-                <tbody>
-                    <tr>
-                        <th>Sân</th>
-                        <td>@Model.CourtName</td>
-                    </tr>
-
-                    <tr>
-                        <th>Địa điểm</th>
-                        <td>@Model.Location</td>
-                    </tr>
-
-                    <tr>
-                        <th>Ngày chơi</th>
-                        <td>@Model.BookingDate.ToString("dd/MM/yyyy")</td>
-                    </tr>
-
-                    <tr>
-                        <th>Khung giờ</th>
-                        <td>
-                            @Model.StartTime.ToString("HH:mm")
-                            –
-                            @Model.EndTime.ToString("HH:mm")
-                        </td>
-                    </tr>
-
-                    <tr>
-                        <th>Tạm tính</th>
-                        <td>@((Model.TotalPrice + Model.DiscountAmount).ToString("N0", culture))₫</td>
-                    </tr>
-
-                    @if (!string.IsNullOrWhiteSpace(Model.VoucherCode))
+        <div class="sch">
+            <article class="ticket @(isVoid ? "is-void" : "") @(justBooked is null ? "" : "is-new")" id="ticket" aria-label="Vé đặt sân">
+                <div class="ticket-main">
+                    <partial name="_CourtArt" model="Model.Sport" />
+                    <p class="ticket-date">@Model.BookingDate.ToString("dddd, dd/MM/yyyy", culture)</p>
+                    <p class="ticket-time">@timeRange</p>
+                    <p class="ticket-court">@Model.CourtName</p>
+                    <p class="ticket-place">@facilityName</p>
+                    @if (address != facilityName)
                     {
-                        <tr>
-                            <th>Voucher (@Model.VoucherCode)</th>
-                            <td>−@Model.DiscountAmount.ToString("N0", culture)₫</td>
-                        </tr>
+                        <p class="ticket-place">@address</p>
                     }
+                </div>
+                <div class="ticket-stub">
+                    <p class="ticket-stamp">@stamp</p>
+                    <p class="ticket-total"><span>@hourCount giờ chơi</span><strong>@Money(Model.TotalPrice)</strong><span>@payLine</span></p>
+                </div>
+            </article>
 
-                    <tr>
-                        <th>Tổng tiền</th>
-                        <td>@Model.TotalPrice.ToString("N0", culture)₫</td>
-                    </tr>
-
-                    <tr>
-                        <th>Trạng thái đơn</th>
-                        <td>
-                            <span class="status-badge @BookingStatusDisplay.CssClass(Model.Status)">
-                                @BookingStatusDisplay.Label(Model.Status)
-                            </span>
-                        </td>
-                    </tr>
-
-                    <tr>
-                        <th>Thanh toán</th>
-                        <td>
-                            @PaymentStatusDisplay.Label(Model.PaymentStatus)
-                            @if (!string.IsNullOrWhiteSpace(Model.PaymentMethod))
-                            {
-                                <span> · @PaymentStatusDisplay.MethodLabel(Model.PaymentMethod)</span>
-                            }
-                        </td>
-                    </tr>
-
-                    @if (Model.RefundStatus.HasValue)
+            @if (canPay)
+            {
+                <div class="ticket-next">
+                    <a class="button button--primary" asp-action="Checkout" asp-route-id="@Model.Id">Chọn cách trả tiền <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></a>
+                    <p>Sân được giữ cho bạn tới @VietnamClock.ToVietnamTime(Model.ExpiresAt!.Value).ToString("HH:mm").</p>
+                </div>
+            }
+            else if (isUpcoming)
+            {
+                <div class="ticket-actions">
+                    <a class="button button--primary" href="@mapUrl" target="_blank" rel="noopener noreferrer"><svg class="icon" aria-hidden="true"><use href="#i-pin"></use></svg>Chỉ đường<span class="sr-only"> (mở tab mới)</span></a>
+                    <a class="button button--outline" asp-action="Calendar" asp-route-id="@Model.Id"><svg class="icon" aria-hidden="true"><use href="#i-calendar"></use></svg>Thêm vào lịch</a>
+                    <button class="button button--outline" type="button" id="shareTicket" data-title="Lịch chơi @Model.CourtName"
+                            data-text="@($"{Model.CourtName}, {timeRange}, {Model.BookingDate.ToString("dddd dd/MM", culture)}. {facilityName}, {address}.")" data-url="@mapUrl">
+                        <svg class="icon" aria-hidden="true"><use href="#i-share"></use></svg><span role="status">Rủ bạn chơi</span>
+                    </button>
+                </div>
+                <p class="ticket-tip">@(Model.CheckInAt.HasValue ? "Bạn đã nhận sân, chúc chơi vui." : "Nên đến trước 10–15 phút để nhận sân.")@if (!string.IsNullOrWhiteSpace(Model.FacilityPhone)) {<text> Cần hỏi gì, gọi cơ sở </text><a href="tel:@Model.FacilityPhone.Replace(" ", "")">@Model.FacilityPhone</a><text>.</text>}</p>
+            }
+            else if (Model.Status == BookingStatus.Cancelled)
+            {
+                <p class="ticket-tip">
+                    @if (PaymentStatusRules.IsRefunded(Model.PaymentStatus) || Model.RefundStatus == RefundStatus.Completed)
                     {
-                        <tr><th>Hoàn tiền</th><td>@RefundStatusDisplay.Label(Model.RefundStatus) · @(Model.RefundAmount?.ToString("N0", culture) ?? "0")₫</td></tr>
+                        <text>Đơn đã hủy và bạn đã được hoàn @Money(Model.RefundedAmount is > 0 ? Model.RefundedAmount.Value : Model.TotalPrice).</text>
                     }
-
-                    <tr>
-                        <th>Thời điểm tạo đơn</th>
-                        <td>
-                            @Model.CreatedAt.AddHours(7).ToString("dd/MM/yyyy HH:mm")
-                            (giờ Việt Nam)
-                        </td>
-                    </tr>
-
-                    @if (Model.Status == BookingStatus.Pending
-                        && Model.ExpiresAt.HasValue)
+                    else if (Model.RefundStatus.HasValue)
                     {
-                        <tr>
-                            <th>Hạn giữ chỗ</th>
-                            <td>
-                                @Model.ExpiresAt.Value.AddHours(7).ToString("dd/MM/yyyy HH:mm")
-                                (giờ Việt Nam)
-                            </td>
-                        </tr>
+                        <text>Đơn đã hủy. Yêu cầu hoàn @Money(Model.RefundAmount ?? Model.TotalPrice): @RefundStatusDisplay.Label(Model.RefundStatus).ToLower(culture).</text>
                     }
-                </tbody>
-            </table>
-        </div>
-        @if (canPay)
-        {
-            <div class="my-bookings-actions">
-                <a class="button button--primary" asp-action="Checkout" asp-route-id="@Model.Id">Tiếp tục thanh toán</a>
-                <p>Đơn được giữ đến @Model.ExpiresAt!.Value.AddHours(7).ToString("HH:mm dd/MM/yyyy") (giờ Việt Nam).</p>
-            </div>
-        }
-        @if (canCancel)
-{
-    <div class="my-bookings-actions">
-        <form asp-controller="Booking"
-              asp-action="CancelMy"
-              asp-route-id="@Model.Id"
-              method="post"
-              onsubmit="return confirm('Bạn chắc chắn muốn hủy đơn này? Khung giờ sẽ được mở lại cho người khác.');">
-
-            @Html.AntiForgeryToken()
-
-            <button class="button button--outline" type="submit">
-                Hủy đơn đặt sân
-            </button>
-        </form>
-    </div>
-}
-else if (canRequestRefund)
-{
-    <div class="my-bookings-actions refund-request-panel">
-        <h2>Yêu cầu hủy và hoàn tiền</h2>
-        <p>Yêu cầu sẽ được chuyển đến chủ sân để xem xét và xử lý.</p>
-        <form asp-action="RequestRefund" asp-route-id="@Model.Id" method="post">
-            @Html.AntiForgeryToken()
-            <label for="refundReason">Lý do</label>
-            <textarea id="refundReason" name="reason" maxlength="200" required>Thay đổi kế hoạch</textarea>
-            <button class="button button--outline" type="submit">Gửi yêu cầu hoàn tiền</button>
-        </form>
-    </div>
-}
-else if (Model.IsPaid)
-{
-    <p>
-        Đơn đã thanh toán. Trạng thái hoàn tiền: @RefundStatusDisplay.Label(Model.RefundStatus).
-    </p>
-}
-
-        <div class="my-bookings-actions">
-            <div>
-                <h2>Ghi chú</h2>
-                <p>
-                    @(string.IsNullOrWhiteSpace(Model.Note)
-                        ? "Không có ghi chú."
-                        : Model.Note)
+                    else
+                    {
+                        <text>Đơn đã hủy, giờ này đã được mở lại cho người khác.</text>
+                    }
                 </p>
+            }
+
+            <div class="sch-card ticket-details">
+                <h2>Chi tiết</h2>
+                <dl class="review-price">
+                    @if (Model.DiscountAmount > 0)
+                    {
+                        <div><dt>Tạm tính</dt><dd>@Money(Model.TotalPrice + Model.DiscountAmount)</dd></div>
+                        <div class="review-discount"><dt>Mã @Model.VoucherCode</dt><dd>−@Money(Model.DiscountAmount)</dd></div>
+                    }
+                    <div><dt>Tổng tiền</dt><dd>@Money(Model.TotalPrice)</dd></div>
+                    <div><dt>Thanh toán</dt><dd>@payLine</dd></div>
+                    <div><dt>Người đặt</dt><dd>@Model.CustomerName</dd></div>
+                    <div><dt>Đặt lúc</dt><dd>@VietnamClock.ToVietnamTime(Model.CreatedAt).ToString("HH:mm, dd/MM/yyyy")</dd></div>
+                    @if (!string.IsNullOrWhiteSpace(Model.Note))
+                    {
+                        <div><dt>Ghi chú</dt><dd>@Model.Note</dd></div>
+                    }
+                </dl>
+
+                @if (canCancel)
+                {
+                    <details class="cancel-panel">
+                        <summary>Hủy đơn</summary>
+                        <form asp-action="CancelMy" asp-route-id="@Model.Id" method="post">
+                            <p>Giờ @timeRange sẽ được mở lại ngay cho người khác. Bạn chưa trả tiền nên không cần hoàn.</p>
+                            <button class="button button--danger" type="submit">Hủy đơn này</button>
+                        </form>
+                    </details>
+                }
+                else if (canRequestRefund)
+                {
+                    <details class="cancel-panel">
+                        <summary>Hủy đơn và hoàn tiền</summary>
+                        <form asp-action="RequestRefund" asp-route-id="@Model.Id" method="post"
+                              data-confirm="Hủy ngay giờ @timeRange và gửi yêu cầu hoàn @Money(Model.TotalPrice)? Không lấy lại được giờ này nếu người khác đặt.">
+                            <p>Sân sẽ được <strong>hủy ngay</strong>. Yêu cầu hoàn @Money(Model.TotalPrice) được gửi cho chủ sân xử lý.</p>
+                            <label for="refundReason">Lý do hủy</label>
+                            <textarea id="refundReason" name="reason" rows="2" maxlength="200" required placeholder="Ví dụ: nhóm không đủ người"></textarea>
+                            <button class="button button--danger" type="submit">Hủy sân và yêu cầu hoàn tiền</button>
+                        </form>
+                    </details>
+                }
             </div>
-        </div>
 
         @if (Model.CanReview)
         {
@@ -245,5 +209,10 @@ else if (Model.IsPaid)
             </div>
         }
 
+        </div>
     </div>
 </section>
+
+@section Scripts {
+    <script src="~/js/booking-flow.js" asp-append-version="true"></script>
+}

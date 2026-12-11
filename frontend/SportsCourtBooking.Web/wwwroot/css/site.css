@@ -128,19 +128,9 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .court-card:hover { transform: translateY(-4px); box-shadow: var(--shadow); }
 .court-card-link { display: block; height: 100%; }
 .court-visual { height: 190px; position: relative; overflow: hidden; margin: 10px 10px 0; border-radius: 5px; isolation: isolate; }
-.court-visual::before { position: absolute; z-index: -1; inset: -20%; background: repeating-linear-gradient(130deg, transparent 0 34px, rgba(255,255,255,.11) 35px 36px, transparent 37px 70px); content: ""; transform: rotate(-8deg); }
-.court-visual--green { background: linear-gradient(145deg, #becf8b 0%, #799765 48%, #315c4d 100%); }
-.court-visual--blue { background: linear-gradient(145deg, #cfdbdb 0%, #77939a 48%, #305562 100%); }
-.court-visual--orange { background: linear-gradient(145deg, #ead2aa 0%, #c48452 50%, #77473b 100%); }
 .visual-tag { position: absolute; top: 13px; left: 13px; padding: 6px 8px; border: 1px solid rgba(255,255,255,.42); border-radius: 3px; color: white; background: rgba(16,42,42,.18); font-size: 8px; font-weight: 800; letter-spacing: .13em; }
 .visual-number { position: absolute; top: 45px; left: 15px; color: rgba(255,255,255,.93); font: 800 39px/.9 "Manrope", sans-serif; letter-spacing: -.07em; }
 .visual-number span { color: #e2f0ae; }
-.visual-lines { position: absolute; top: 25px; right: -16px; width: 170px; height: 220px; border: 1px solid rgba(255,255,255,.6); border-radius: 95px 95px 10px 10px; transform: rotate(24deg); }
-.visual-lines::before { position: absolute; top: 50%; left: 0; right: 0; border-top: 1px solid rgba(255,255,255,.6); content: ""; }
-.visual-lines::after { position: absolute; top: 15%; bottom: 15%; left: 50%; border-left: 1px solid rgba(255,255,255,.6); content: ""; }
-.visual-corner { position: absolute; width: 85px; height: 85px; border: 1px solid rgba(255,255,255,.3); border-radius: 50%; }
-.visual-corner--one { right: 60px; top: 12px; }
-.visual-corner--two { right: 0; bottom: -34px; }
 .court-card-body { padding: 17px 17px 15px; }
 .court-card-title-row { display: flex; justify-content: space-between; gap: 10px; }
 .court-location { display: block; color: #828d86; font-size: 9px; font-weight: 700; letter-spacing: .055em; text-transform: uppercase; }
@@ -921,15 +911,15 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
     height: 18px;
     padding: 0 4px;
     border-radius: 9px;
-    background: #ef4444;
+    background: #c62828;
     color: #fff;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 700;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     box-shadow: 0 0 0 2px var(--forest, #102a2a);
-    animation: cust-pulse 2s infinite;
+    animation: cust-pulse 2s 3;
 }
 
 @keyframes cust-pulse {
@@ -1205,33 +1195,6 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
     margin-top: 2px;
 }
 
-.booking-detail-panel,
-.refund-request-panel {
-    padding: 24px;
-}
-
-.booking-detail-panel > p,
-.refund-request-panel > p {
-    color: var(--muted, #647067);
-}
-
-.payment-method-list {
-    display: grid;
-    gap: 10px;
-    margin: 20px 0;
-    padding: 0;
-    border: 0;
-}
-
-.payment-method-list label {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 12px 14px;
-    border: 1px solid var(--line, #dce3dc);
-    border-radius: 12px;
-}
-
 .refund-actions {
     display: flex;
     flex-wrap: wrap;
@@ -1239,18 +1202,11 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
     align-items: center;
 }
 
-.refund-actions input[name="content"],
-.refund-request-panel textarea {
+.refund-actions input[name="content"] {
     min-width: 220px;
     padding: 10px 12px;
     border: 1px solid var(--line, #dce3dc);
     border-radius: 10px;
-}
-
-.refund-request-panel form {
-    display: grid;
-    gap: 10px;
-    max-width: 520px;
 }
 
 .notice--info {
@@ -1261,3 +1217,6 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
     background: #f1f7ff;
     color: #234d73;
 }
+
+.notice-symbol .icon { width: 70%; height: 70%; stroke-width: 3; }
+.review-form-icon .icon { width: 24px; height: 24px; }

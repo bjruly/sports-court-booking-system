@@ -1,0 +1,7 @@
+@* Sân nhìn từ trên xuống kèm quả bóng đánh qua lại. Model là tên môn. Chuyển động nằm ở motion.css. *@
+@model string
+<svg class="court-art" viewBox="0 0 268 122" aria-hidden="true">
+    <path class="court-art-base" d="@CourtArt.Lines(Model)" />
+    <path class="court-art-lines" d="@CourtArt.Lines(Model)" pathLength="1" />
+    <g class="court-art-ball"><g><use href="@CourtArt.BallIcon(Model)" x="-11" y="-11" width="22" height="22" /></g></g>
+</svg>

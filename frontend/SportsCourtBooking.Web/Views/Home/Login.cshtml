@@ -5,7 +5,7 @@
 }
 
 <section class="account-section">
-    <div class="shell account-shell">
+    <div class="shell account-shell @(Model.PendingBooking is null ? "" : "has-pending")">
         <div class="account-aside">
             <p class="eyebrow"><span class="eyebrow-line"></span> TÀI KHOẢN SÂN NHÀ</p>
             <h1>Trận vui<br />đang chờ <em>bạn.</em></h1>
@@ -15,7 +15,14 @@
         <div class="account-card">
             <p class="eyebrow eyebrow--dark"><span class="eyebrow-line"></span> CHÀO MỪNG TRỞ LẠI</p>
             <h2>Đăng nhập</h2>
-            <p class="account-subtitle">Vui lòng đăng nhập để tiếp tục đặt sân.</p>
+            @if (Model.PendingBooking is null)
+            {
+                <p class="account-subtitle">Vui lòng đăng nhập để tiếp tục đặt sân.</p>
+            }
+            else
+            {
+                <p class="account-pending"><svg class="icon" aria-hidden="true"><use href="#i-calendar"></use></svg><span>Bạn đang đặt <strong>@Model.PendingBooking</strong>. Đăng nhập xong sẽ quay lại đúng chỗ này.</span></p>
+            }
 
             <form class="account-form" asp-controller="Auth" asp-action="Login" method="post">
                 <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />

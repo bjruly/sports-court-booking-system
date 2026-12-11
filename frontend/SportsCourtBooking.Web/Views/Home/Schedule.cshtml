@@ -11,9 +11,13 @@
     var hasPeak = Model.Court.PeakSurcharge > 0;
     var current = Model.Courts.FirstOrDefault(item => item.Court.Id == Model.Court.Id);
     var nextDate = current?.NextFreeDate;
-    // Sân này kín thì gợi ý sân cùng cơ sở hợp giờ nhất trong chính ngày đang xem.
+    // Gợi ý sân cùng cơ sở trong chính ngày đang xem: hợp giờ nhất, rồi tới giá gần với sân này nhất.
     var otherCourt = Model.Courts.Where(item => !item.IsFull && item.Court.Id != Model.Court.Id)
-        .OrderBy(item => item.Rank).ThenByDescending(item => item.FreeHours.Length).FirstOrDefault();
+        .OrderBy(item => item.Rank)
+        .ThenBy(item => Math.Abs(item.Court.StartingPrice - Model.Court.StartingPrice))
+        .ThenByDescending(item => item.FreeHours.Length).FirstOrDefault();
+    var priceGap = otherCourt is null ? 0 : otherCourt.Court.StartingPrice - Model.Court.StartingPrice;
+    var priceGapLabel = priceGap == 0 ? "cùng giá" : $"{(priceGap > 0 ? "cao hơn" : "thấp hơn")} {Math.Abs(priceGap).ToString("N0", culture)}₫/giờ";
     var holdMinutes = SportsCourtBooking.Domain.Entities.Booking.PendingExpirationMinutes;
     var now = VietnamClock.Now;
     var isDayOver = BookingRules.IsSlotInPast(Model.PlayDate, Model.Court.ClosingHour - 1, now);
@@ -29,18 +33,6 @@
         (Name: "Chiều", From: Math.Max(12, firstHour), To: Math.Min(18, Model.Court.ClosingHour)),
         (Name: "Tối", From: Math.Max(18, firstHour), To: Model.Court.ClosingHour)
     }.Where(period => period.From < period.To).ToArray();
-
-    // Vạch sân đúng theo môn, dùng làm nền cho ô hiển thị giờ đã chọn.
-    var courtLines = Model.Court.Sport switch
-    {
-        var sport when sport.Contains("Bóng", StringComparison.OrdinalIgnoreCase) =>
-            "M1 1H267V121H1ZM134 1V121M1 26H41V96H1M267 26H227V96H267M1 45H15V77H1M267 45H253V77H267M158 61a24 24 0 1 1-48 0a24 24 0 1 1 48 0",
-        var sport when sport.Contains("Tennis", StringComparison.OrdinalIgnoreCase) =>
-            "M1 1H267V121H1ZM1 16H267M1 106H267M134 1V121M62 16V106M206 16V106M62 61H206",
-        var sport when sport.Contains("Pickleball", StringComparison.OrdinalIgnoreCase) =>
-            "M1 1H267V121H1ZM134 1V121M91 1V121M177 1V121M1 61H91M177 61H267",
-        _ => "M1 1H267V121H1ZM1 10H267M1 112H267M134 1V121M94 1V121M174 1V121M16 1V121M252 1V121M1 61H94M174 61H267"
-    };
 
     string? ScheduleUrl(int courtId, DateOnly date) => Url.Action("Schedule", "Home", new
     {
@@ -67,7 +59,7 @@
         <div class="page-heading sch-heading">
             <div>
                 <h1>@Model.Court.FacilityName</h1>
-                <p class="page-subtitle">@Model.Court.Sport <span>·</span> <span class="nowrap">@Model.Court.District, @Model.Court.City</span> <span>·</span> Mở cửa <span class="nowrap">@Model.Court.OpeningHours</span></p>
+                <p class="page-subtitle"><span class="nowrap">@Model.Court.Sport ·</span> <span class="nowrap">@Model.Court.District, @Model.Court.City ·</span> <span class="nowrap">Mở cửa @Model.Court.OpeningHours</span></p>
             </div>
             <partial name="_BookingSteps" model="1" />
         </div>
@@ -75,7 +67,7 @@
         <div class="sch">
             <div class="sch-layout @(hasAvailableSlot ? "" : "sch-layout--full")">
                 <section class="sch-card" aria-labelledby="picker-title">
-                    <partial name="_DayPicker" model="@(new DayPickerViewModel("Chọn giờ chơi", $"Bấm giờ đầu rồi giờ cuối, tối đa {BookingRules.MaxSlotsPerBooking} giờ", "Schedule", Model.Court.Id, Model.PlayDate, Model.RequestedHours, Model.Days))" />
+                    <partial name="_DayPicker" model="@(new DayPickerViewModel("Chọn giờ chơi", $"Mỗi ô là 1 giờ. Bấm ô đầu rồi ô cuối, tối đa {BookingRules.MaxSlotsPerBooking} ô", "Schedule", Model.Court.Id, Model.PlayDate, Model.RequestedHours, Model.Days))" />
 
                     @if (Model.Courts.Count > 1)
                     {
@@ -109,6 +101,10 @@
                         <div class="notice notice--error sch-notice" role="alert">
                             <span class="notice-symbol" aria-hidden="true">!</span>
                             <span>@Model.ErrorMessage</span>
+                            @if (hasAvailableSlot && otherCourt is { Fits: true } && Model.SelectedHours.Length < Model.RequestedHours.Length)
+                            {
+                                <a class="notice-action" href="@ScheduleUrl(otherCourt.Court.Id, Model.PlayDate)">Sang @otherCourt.Court.ShortName, trống @requestedLabel (@priceGapLabel)</a>
+                            }
                         </div>
                     }
 
@@ -123,7 +119,7 @@
                             else
                             {
                                 <h3>@Model.Court.CourtName đã hết giờ trống</h3>
-                                <p>@Model.PlayDate.ToString("dddd, dd/MM/yyyy", culture) không còn giờ nào.</p>
+                                <p>@Model.PlayDate.ToString("dddd, dd/MM/yyyy", culture) không còn giờ nào.@(otherCourt is null ? "" : $" {otherCourt.Court.ShortName} còn trống, {priceGapLabel}.")</p>
                             }
                             <div class="sch-empty-actions">
                                 @if (otherCourt is not null)
@@ -206,9 +202,9 @@
                 {
                     <aside class="sch-summary" id="summary" aria-label="Lịch của bạn">
                         <div class="sch-score">
-                            <svg viewBox="0 0 268 122" aria-hidden="true"><path d="@courtLines" /></svg>
+                            <partial name="_CourtArt" model="Model.Court.Sport" />
                             <p class="sch-score-time" id="selectedRange">Chưa chọn giờ</p>
-                            <p class="sch-score-note" id="selectedDuration">Giờ bạn bấm trên lịch sẽ hiện ở đây</p>
+                            <p class="sch-score-note" id="selectedDuration">Mỗi ô là 1 giờ chơi</p>
                             <p class="sch-score-where">@Model.PlayDate.ToString("dd/MM", CultureInfo.InvariantCulture), @Model.Court.ShortName</p>
                         </div>
                         <dl class="sch-facts">

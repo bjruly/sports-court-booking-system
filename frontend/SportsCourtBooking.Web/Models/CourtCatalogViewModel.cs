@@ -180,5 +180,8 @@ public sealed class BookingReviewViewModel
 
 public sealed class AccountPrototypeViewModel
 {
+    /// <summary>Lịch khách đang đặt dở trước khi được mời đăng nhập, ví dụ "Sân VIP 1, 18:00 – 20:00, 13/12".</summary>
+    public string? PendingBooking { get; init; }
+
     public string? ReturnUrl { get; init; }
 }

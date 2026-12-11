@@ -120,6 +120,7 @@
 
                 <aside class="sch-summary has-selection" aria-label="Tổng thanh toán">
                     <div class="sch-score">
+                        <partial name="_CourtArt" model="Model.Court.Sport" />
                         <p class="sch-score-time">@HourRange.Format(firstHour, lastHour)</p>
                         <p class="sch-score-note">@Model.Slots.Count giờ chơi</p>
                         <p class="sch-score-where">@Model.PlayDate.ToString("dd/MM", CultureInfo.InvariantCulture), @Model.Court.ShortName</p>
@@ -130,7 +131,7 @@
                             <div><dt>Giảm giá</dt><dd>−@Money(Model.DiscountAmount)</dd></div>
                         </dl>
                     }
-                    <p class="sch-total"><span>Tổng tiền</span><strong>@Money(Model.TotalPrice)</strong></p>
+                    <p class="sch-total"><span>Tổng tiền</span><strong data-roll-from="@Model.Subtotal.ToString("0", CultureInfo.InvariantCulture)" data-roll-to="@Model.TotalPrice.ToString("0", CultureInfo.InvariantCulture)">@Money(Model.TotalPrice)</strong></p>
                     @if (isSignedIn)
                     {
                         <form class="sch-action" id="confirmForm" data-once="Đang giữ chỗ…" asp-controller="Home" asp-action="ConfirmBooking" method="post">

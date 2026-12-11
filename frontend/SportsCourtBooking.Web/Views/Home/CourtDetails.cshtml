@@ -33,11 +33,12 @@
             <span aria-current="page">@Model.Court.FacilityName</span>
         </nav>
 
-        <div class="page-heading">
+        <div class="page-heading facility-heading">
             <div>
                 <h1>@Model.Court.FacilityName</h1>
-                <p class="page-subtitle">@Model.Court.Sport <span>·</span> <span class="nowrap">@Model.Court.District, @Model.Court.City</span> <span>·</span> Mở cửa <span class="nowrap">@Model.Court.OpeningHours</span></p>
+                <p class="page-subtitle"><span class="nowrap">@Model.Court.Sport ·</span> <span class="nowrap">@Model.Court.District, @Model.Court.City ·</span> <span class="nowrap">Mở cửa @Model.Court.OpeningHours</span></p>
             </div>
+            <div class="facility-art court-visual @Model.Court.VisualClass"><partial name="_CourtArt" model="Model.Court.Sport" /></div>
         </div>
 
         <div class="sch">
@@ -136,7 +137,7 @@
                     <h2 id="facility-title">Thông tin cơ sở</h2>
                     <address>
                         @Model.Address
-                        <a href="https://www.google.com/maps/search/?api=1&query=@Uri.EscapeDataString($"{Model.Court.FacilityName}, {Model.Address}")" target="_blank" rel="noopener noreferrer">
+                        <a href="https://www.google.com/maps/search/?api=1&query=@Uri.EscapeDataString(Model.Address.Length > 0 && char.IsDigit(Model.Address[0]) ? Model.Address : $"{Model.Court.FacilityName}, {Model.Address}")" target="_blank" rel="noopener noreferrer">
                             <svg class="icon" aria-hidden="true"><use href="#i-pin"></use></svg>Xem bản đồ<span class="sr-only"> (mở tab mới)</span>
                         </a>
                         @if (!string.IsNullOrWhiteSpace(Model.Court.Phone))
@@ -155,8 +156,8 @@
                         {
                             <li>Giờ cao điểm và mức phụ thu khác nhau theo từng sân, xem giá ở danh sách sân.</li>
                         }
-                        <partial name="_CancelPolicy" model="Model.Court.Phone ?? string.Empty" />
-                        <li>Nên đến trước 10–15 phút để nhận sân.</li>
+                        <li>Xác nhận xong, sân được giữ @SportsCourtBooking.Domain.Entities.Booking.PendingExpirationMinutes phút để bạn chọn cách trả tiền.</li>
+                        <li>Hủy được trước giờ chơi. Nên đến sớm 10–15 phút để nhận sân.</li>
                     </ul>
                 </aside>
             </div>
