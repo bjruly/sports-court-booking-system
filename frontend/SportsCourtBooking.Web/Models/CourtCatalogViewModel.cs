@@ -54,7 +54,7 @@ public sealed class CourtCardViewModel
 
     public int ClosingHour { get; init; } = BookingRules.ClosingHour;
 
-    public string OpeningHours => $"{OpeningHour:00}:00–{ClosingHour:00}:00";
+    public string OpeningHours => HourRange.Format(OpeningHour, ClosingHour);
 
     public decimal StartingPrice { get; init; }
 
@@ -106,11 +106,25 @@ public sealed class CourtAvailabilityViewModel
 
     public int[] FreeHours { get; init; } = [];
 
+    /// <summary>Các giờ chưa tới nhưng đã có người đặt. Giờ đã qua hoặc ngoài giờ mở cửa không tính.</summary>
+    public int[] BookedHours { get; init; } = [];
+
     /// <summary>Các giờ khách đang tìm, được viền đậm trên dải giờ.</summary>
     public int[] PickedHours { get; init; } = [];
 
     /// <summary>Ngày kế tiếp sân còn giờ trống; null khi đã tới giới hạn đặt trước.</summary>
     public DateOnly? NextFreeDate { get; init; }
+
+    /// <summary>Ngày kế tiếp đó trống đủ mọi giờ khách đang tìm, nên được phép nêu khung giờ trên nút.</summary>
+    public bool NextFreeDateFits { get; init; }
+
+    public bool IsFull => FreeHours.Length == 0;
+
+    /// <summary>Sân trống đủ mọi giờ khách đang tìm.</summary>
+    public bool Fits => PickedHours.Length > 0 && PickedHours.All(FreeHours.Contains);
+
+    /// <summary>Thứ tự gợi ý: trống đủ giờ đang tìm, trống một phần, còn giờ khác, hết giờ.</summary>
+    public int Rank => IsFull ? 3 : Fits ? 0 : PickedHours.Any(FreeHours.Contains) ? 1 : 2;
 }
 
 public sealed record DayOptionViewModel(DateOnly Date, bool IsFull);
@@ -136,6 +150,9 @@ public sealed class CourtSlotViewModel
     public bool IsPast { get; init; }
 
     public bool IsClosed { get; init; }
+
+    /// <summary>Đơn của chính khách đang giữ giờ này, nếu có.</summary>
+    public int? OwnBookingId { get; init; }
 
     public string StatusLabel { get; init; } = string.Empty;
 }

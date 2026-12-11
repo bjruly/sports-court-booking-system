@@ -90,7 +90,7 @@ public class HomeController : Controller
         || endHour.Value > BookingRules.ClosingHour)
     {
         TempData["ErrorMessage"] =
-            "Vui lòng chọn giờ chơi trong khoảng 06:00–22:00.";
+            $"Vui lòng chọn giờ chơi trong khoảng {HourRange.Format(BookingRules.OpeningHour, BookingRules.ClosingHour)}.";
 
         return RedirectToAction(nameof(Index));
     }
@@ -367,7 +367,8 @@ public class HomeController : Controller
 
         if (!areAvailable)
         {
-            // schedule đã giữ các giờ còn trống và nêu rõ giờ nào không còn đặt được.
+            // schedule đã giữ các giờ còn trống và nêu rõ giờ nào không còn đặt được, nên không cần báo lỗi lần hai.
+            TempData.Remove("ErrorMessage");
             return View("Schedule", schedule);
         }
 
@@ -446,6 +447,14 @@ public class HomeController : Controller
 
         if (!result.Success)
         {
+            // Bấm xác nhận hai lần hoặc tải lại trang: lần đầu đã giữ chỗ rồi, đưa khách tới đúng đơn đó.
+            var ownBookings = await GetActiveBookingsAsync(userId.Value, date, date);
+            if (ownBookings.FirstOrDefault(booking =>
+                    booking.CourtId == id && booking.StartTime == startTime && booking.EndTime == endTime) is { } existing)
+            {
+                return RedirectToBooking(existing.Id, existing.Status);
+            }
+
             TempData["ErrorMessage"] = result.Message;
             return RedirectToAction(nameof(Review), new
             {
@@ -456,10 +465,18 @@ public class HomeController : Controller
             });
         }
 
-        TempData["SuccessMessage"] =
-            $"Đã tạo đơn đặt sân {startTime:HH:mm} - {endTime:HH:mm} ngày {date:dd/MM/yyyy}, tổng {VietnamCurrency.Format(result.Data?.TotalPrice ?? 0m)}. Vui lòng xem chi tiết đơn để tiến hành thanh toán trong thời hạn giữ chỗ.";
-        return RedirectToAction("My", "Booking");
+        return RedirectToBooking(result.Data!.Id, result.Data.Status);
     }
+
+    // Đơn đang chờ thanh toán thì mở luôn trang thanh toán, vì thời gian giữ chỗ đã bắt đầu chạy.
+    private RedirectToActionResult RedirectToBooking(int bookingId, BookingStatus status)
+        => RedirectToAction(status == BookingStatus.Pending ? "Checkout" : "Details", "Booking", new { id = bookingId });
+
+    // Các đơn còn giữ chỗ của khách trong khoảng ngày.
+    private async Task<IReadOnlyList<BookingDto>> GetActiveBookingsAsync(int userId, DateOnly from, DateOnly to)
+        => (await _bookingService.GetBookingsByUserAsync(userId, fromDate: from, toDate: to))
+            .Where(booking => booking.Status is not (BookingStatus.Cancelled or BookingStatus.Expired))
+            .ToArray();
 
     public IActionResult Login(string? returnUrl)
     {
@@ -637,33 +654,48 @@ public class HomeController : Controller
         var latestFirstDay = BookingRules.LastBookableDate(now).AddDays(1 - daysShown);
         firstDay = firstDay > latestFirstDay ? latestFirstDay : firstDay;
         var days = Enumerable.Range(0, daysShown).Select(offset => firstDay.AddDays(offset)).ToArray();
+        var lastDate = BookingRules.LastBookableDate(now);
         var booked = await _bookingService.GetBookedSlotsAsync(
-            courts.Select(court => court.Id).ToArray(), days[0], days[^1]);
+            courts.Select(court => court.Id).ToArray(), days[0], lastDate);
 
         int[] FreeHours(CourtCardViewModel court, DateOnly date)
             => Enumerable.Range(court.OpeningHour, court.ClosingHour - court.OpeningHour)
                 .Where(hour => !BookingRules.IsSlotInPast(date, hour, now) && !IsBooked(booked, court.Id, date, hour))
                 .ToArray();
 
-        DateOnly? NextFreeDate(CourtCardViewModel court)
+        // Ngày kế tiếp trống đủ giờ đang tìm; không có thì ngày kế tiếp còn bất kỳ giờ nào.
+        (DateOnly? Date, bool Fits) NextFreeDate(CourtCardViewModel court)
         {
-            var known = days.Where(day => day > playDate && FreeHours(court, day).Length > 0).ToArray();
-            if (known.Length > 0)
+            DateOnly? anyFreeDate = null;
+            for (var day = playDate.AddDays(1); day <= lastDate; day = day.AddDays(1))
             {
-                return known[0];
+                var freeHours = FreeHours(court, day);
+                if (pickedHours.Length > 0 && pickedHours.All(freeHours.Contains))
+                {
+                    return (day, true);
+                }
+
+                anyFreeDate ??= freeHours.Length > 0 ? day : null;
             }
 
-            var afterShownDays = days[^1].AddDays(1);
-            return afterShownDays <= BookingRules.LastBookableDate(now) ? afterShownDays : null;
+            return (anyFreeDate, false);
         }
 
         return new FacilityCalendar(
-            courts.Select(court => new CourtAvailabilityViewModel
+            courts.Select(court =>
             {
-                Court = court,
-                FreeHours = FreeHours(court, playDate),
-                PickedHours = pickedHours,
-                NextFreeDate = NextFreeDate(court)
+                var (nextFreeDate, fits) = NextFreeDate(court);
+                return new CourtAvailabilityViewModel
+                {
+                    Court = court,
+                    FreeHours = FreeHours(court, playDate),
+                    BookedHours = Enumerable.Range(court.OpeningHour, court.ClosingHour - court.OpeningHour)
+                        .Where(hour => !BookingRules.IsSlotInPast(playDate, hour, now) && IsBooked(booked, court.Id, playDate, hour))
+                        .ToArray(),
+                    PickedHours = pickedHours,
+                    NextFreeDate = nextFreeDate,
+                    NextFreeDateFits = fits
+                };
             }).ToArray(),
             days.Select(day => new DayOptionViewModel(day, courts.All(court => FreeHours(court, day).Length == 0))).ToArray(),
             booked);
@@ -682,12 +714,18 @@ public class HomeController : Controller
         var hours = BookingRules.TryNormalizeHours(requestedHours, out var validHours, out _) ? validHours : [];
         var calendar = await LoadCalendarAsync(siblingCourts, playDate, now, hours);
 
+        var ownBookings = User.GetUserId() is { } userId
+            ? (await GetActiveBookingsAsync(userId, playDate, playDate)).Where(booking => booking.CourtId == court.Id).ToArray()
+            : [];
+
         var slots = Enumerable.Range(BookingRules.OpeningHour, BookingRules.ClosingHour - BookingRules.OpeningHour)
             .Select(hour =>
             {
                 var isClosed = hour < court.OpeningHour || hour >= court.ClosingHour;
                 var isBookedInDb = IsBooked(calendar.Booked, court.Id, playDate, hour);
                 var isPast = BookingRules.IsSlotInPast(playDate, hour, now);
+                var ownBooking = ownBookings.FirstOrDefault(booking =>
+                    new TimeOnly(hour, 0) >= booking.StartTime && new TimeOnly(hour, 0) < booking.EndTime);
 
                 return new CourtSlotViewModel
                 {
@@ -697,7 +735,8 @@ public class HomeController : Controller
                     IsAvailable = !isClosed && !isBookedInDb && !isPast,
                     IsClosed = isClosed,
                     IsPast = isPast && !isBookedInDb,
-                    StatusLabel = isClosed ? "Ngoài giờ mở cửa" : isBookedInDb ? "Đã có người đặt" : isPast ? "Đã qua" : "Còn trống"
+                    OwnBookingId = ownBooking?.Id,
+                    StatusLabel = isClosed ? "Ngoài giờ mở cửa" : ownBooking is not null ? "Lịch của bạn" : isBookedInDb ? "Đã có người đặt" : isPast ? "Đã qua" : "Còn trống"
                 };
             })
             .ToArray();
@@ -707,8 +746,10 @@ public class HomeController : Controller
             bookedHours: slots.Where(slot => !slot.IsAvailable && !slot.IsPast).Select(slot => slot.StartHour).ToArray(),
             pastHours: slots.Where(slot => slot.IsPast).Select(slot => slot.StartHour).ToArray(),
             closedHours: slots.Where(slot => slot.IsClosed).Select(slot => slot.StartHour).ToArray(),
-            hasOtherFreeHours: slots.Any(slot => slot.IsAvailable));
-        var messages = new[] { errorMessage, restored.Message }.Where(message => message is not null);
+            ownHours: slots.Where(slot => slot.OwnBookingId is not null).Select(slot => slot.StartHour).ToArray());
+        // Ngày đã kín có thông báo riêng ở giữa trang, không nhắc lại từng giờ.
+        var hasFreeSlot = slots.Any(slot => slot.IsAvailable);
+        var messages = new[] { errorMessage, hasFreeSlot ? restored.Message : null }.Where(message => message is not null);
 
         return new CourtScheduleViewModel
         {

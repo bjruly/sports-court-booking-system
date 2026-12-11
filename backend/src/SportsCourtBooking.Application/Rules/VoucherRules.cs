@@ -40,17 +40,17 @@ public static class VoucherRules
     {
         if (!voucher.IsActive)
         {
-            return "Voucher hiện không hoạt động.";
+            return "Mã giảm giá này đang tạm ngưng.";
         }
 
         if (applicationDate < voucher.StartDate || applicationDate > voucher.EndDate)
         {
-            return "Voucher không có hiệu lực vào hôm nay.";
+            return "Mã giảm giá này không có hiệu lực vào hôm nay.";
         }
 
         if (voucher.UsageLimit.HasValue && usedCount >= voucher.UsageLimit.Value)
         {
-            return "Voucher đã hết lượt sử dụng.";
+            return "Mã giảm giá này đã hết lượt sử dụng.";
         }
 
         return null;

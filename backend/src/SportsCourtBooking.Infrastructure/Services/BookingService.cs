@@ -499,7 +499,7 @@ public class BookingService : IBookingService
             .SingleOrDefaultAsync();
         if (!voucherId.HasValue)
         {
-            return (null, 0m, "Mã voucher không tồn tại hoặc không áp dụng cho sân này.");
+            return (null, 0m, "Mã giảm giá không tồn tại hoặc không áp dụng cho sân này.");
         }
 
         if (_context.Database.IsNpgsql())
@@ -512,7 +512,7 @@ public class BookingService : IBookingService
         var voucher = await _context.Vouchers.SingleOrDefaultAsync(item => item.Id == voucherId.Value);
         if (voucher is null || voucher.OwnerId != ownerId || voucher.Code != normalizedCode)
         {
-            return (null, 0m, "Voucher đã thay đổi. Vui lòng kiểm tra lại mã.");
+            return (null, 0m, "Mã giảm giá đã thay đổi. Vui lòng kiểm tra lại mã.");
         }
 
         var now = DateTime.UtcNow;

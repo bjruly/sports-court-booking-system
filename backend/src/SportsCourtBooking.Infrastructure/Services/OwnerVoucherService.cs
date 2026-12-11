@@ -227,7 +227,7 @@ public class OwnerVoucherService : IVoucherService
 
         if (!ValidCodePattern.IsMatch(normalizedCode))
         {
-            failure.Message = "Mã voucher không hợp lệ.";
+            failure.Message = "Mã giảm giá không hợp lệ.";
             return failure;
         }
 
@@ -246,7 +246,7 @@ public class OwnerVoucherService : IVoucherService
             .SingleOrDefaultAsync(item => item.OwnerId == ownerId.Value && item.Code == normalizedCode);
         if (voucher is null)
         {
-            failure.Message = "Mã voucher không tồn tại hoặc không áp dụng cho sân này.";
+            failure.Message = "Mã giảm giá không tồn tại hoặc không áp dụng cho sân này.";
             return failure;
         }
 
@@ -262,7 +262,7 @@ public class OwnerVoucherService : IVoucherService
         return new VoucherApplicationDto
         {
             Success = true,
-            Message = "Áp dụng voucher thành công.",
+            Message = "Đã áp dụng mã giảm giá.",
             Code = voucher.Code,
             DiscountAmount = discount,
             TotalPrice = subtotal - discount

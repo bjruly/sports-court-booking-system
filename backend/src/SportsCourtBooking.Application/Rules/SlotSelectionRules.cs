@@ -1,3 +1,5 @@
+using SportsCourtBooking.Application.Common;
+
 namespace SportsCourtBooking.Application.Rules;
 
 /// <summary>
@@ -13,7 +15,7 @@ public static class SlotSelectionRules
         IReadOnlyCollection<int> bookedHours,
         IReadOnlyCollection<int> pastHours,
         IReadOnlyCollection<int>? closedHours = null,
-        bool hasOtherFreeHours = true)
+        IReadOnlyCollection<int>? ownHours = null)
     {
         if (!BookingRules.TryNormalizeHours(requestedHours, out var hours, out _))
         {
@@ -21,15 +23,17 @@ public static class SlotSelectionRules
         }
 
         var closed = hours.Where(hour => closedHours?.Contains(hour) == true).ToArray();
-        var booked = hours.Except(closed).Where(bookedHours.Contains).ToArray();
-        var past = hours.Except(closed).Except(booked).Where(pastHours.Contains).ToArray();
-        if (closed.Length == 0 && booked.Length == 0 && past.Length == 0)
+        var own = hours.Except(closed).Where(hour => ownHours?.Contains(hour) == true).ToArray();
+        var booked = hours.Except(closed).Except(own).Where(bookedHours.Contains).ToArray();
+        var past = hours.Except(closed).Except(own).Except(booked).Where(pastHours.Contains).ToArray();
+        var kept = hours.Except(closed).Except(own).Except(booked).Except(past).ToArray();
+        if (kept.Length == hours.Length)
         {
             return new RestoredSelection(hours, null);
         }
 
         // Bỏ một giờ ở giữa làm các giờ còn lại không liền nhau, nên chỉ giữ đoạn liền dài nhất.
-        var kept = LongestRun(hours.Except(closed).Except(booked).Except(past));
+        kept = LongestRun(kept);
 
         var reasons = new List<string>();
         if (closed.Length > 0)
@@ -42,6 +46,11 @@ public static class SlotSelectionRules
             reasons.Add($"{FormatRanges(past)} đã qua");
         }
 
+        if (own.Length > 0)
+        {
+            reasons.Add($"{FormatRanges(own)} đã nằm trong lịch của bạn");
+        }
+
         if (booked.Length > 0)
         {
             reasons.Add($"{FormatRanges(booked)} đã có người đặt");
@@ -49,16 +58,16 @@ public static class SlotSelectionRules
 
         var nextStep = kept.Length > 0
             ? $"Vẫn giữ {FormatRanges(kept)} cho bạn."
-            : hasOtherFreeHours ? "Vui lòng chọn giờ khác." : null;
+            : "Vui lòng chọn giờ khác.";
 
-        return new RestoredSelection(kept, $"Khung {string.Join(", khung ", reasons)}. {nextStep}".TrimEnd());
+        return new RestoredSelection(kept, $"Khung {string.Join(", khung ", reasons)}. {nextStep}");
     }
 
     private static int[] LongestRun(IEnumerable<int> hours)
         => SplitRuns(hours).OrderByDescending(run => run.Length).FirstOrDefault() ?? [];
 
     private static string FormatRanges(IEnumerable<int> hours)
-        => string.Join(", ", SplitRuns(hours).Select(run => $"{run[0]:00}:00–{run[^1] + 1:00}:00"));
+        => string.Join(", ", SplitRuns(hours).Select(HourRange.Format));
 
     private static IEnumerable<int[]> SplitRuns(IEnumerable<int> hours)
         => hours

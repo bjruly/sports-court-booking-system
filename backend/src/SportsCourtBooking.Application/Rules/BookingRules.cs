@@ -1,4 +1,5 @@
 using System.Globalization;
+using SportsCourtBooking.Application.Common;
 using SportsCourtBooking.Domain.Enums;
 
 namespace SportsCourtBooking.Application.Rules;
@@ -129,7 +130,7 @@ public static class BookingRules
 
         if (startTime.Minute != 0 || startTime.Second != 0 || endTime.Minute != 0 || endTime.Second != 0)
         {
-            return "Chỉ nhận đặt sân theo giờ tròn (ví dụ 17:00 - 19:00).";
+            return "Chỉ nhận đặt sân theo giờ tròn (ví dụ 17:00 – 19:00).";
         }
 
         if (startTime.Hour < OpeningHour || endTime.Hour > ClosingHour)
@@ -184,7 +185,7 @@ public static class BookingRules
     public static string? ValidateFacilityHours(string? openTime, string? closeTime)
         => TryGetBookableHours(openTime, closeTime, out _)
             ? null
-            : $"Giờ đóng cửa phải sau giờ mở cửa và có ít nhất 1 giờ tròn trong khoảng {OpeningHour:00}:00–{ClosingHour:00}:00.";
+            : $"Giờ đóng cửa phải sau giờ mở cửa và có ít nhất 1 giờ tròn trong khoảng {HourRange.Format(OpeningHour, ClosingHour)}.";
 
     private static bool TryGetBookableHours(
         string? openTime,
