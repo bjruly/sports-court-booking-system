@@ -71,6 +71,24 @@ public class BookingService : IBookingService
         }).ToListAsync();
     }
 
+    public async Task<List<BookedSlotDto>> GetBookedSlotsAsync(
+        IReadOnlyCollection<int> courtIds,
+        DateOnly from,
+        DateOnly to)
+    {
+        await _expirationService.ExpireOverdueAsync();
+
+        return await _context.Bookings
+            .AsNoTracking()
+            .Where(b => courtIds.Contains(b.CourtId)
+                && b.BookingDate >= from
+                && b.BookingDate <= to
+                && b.Status != BookingStatus.Cancelled
+                && b.Status != BookingStatus.Expired)
+            .Select(b => new BookedSlotDto(b.CourtId, b.BookingDate, b.StartTime, b.EndTime))
+            .ToListAsync();
+    }
+
     public async Task<List<BookingDto>> GetOwnerBookingsAsync(
         int ownerId,
         DateOnly? date = null,
@@ -291,8 +309,13 @@ public class BookingService : IBookingService
         BookingStatus status,
         string? voucherCode = null)
     {
-        var rangeError = BookingRules.ValidateTimeRange(
-            bookingDate, startTime, endTime, VietnamClock.Now);
+        var now = VietnamClock.Now;
+        var rangeError = BookingRules.ValidateTimeRange(bookingDate, startTime, endTime, now);
+        if (rangeError is null && !ownerId.HasValue)
+        {
+            rangeError = BookingRules.ValidateAdvanceLimit(bookingDate, now);
+        }
+
         if (rangeError != null)
             return (false, rangeError, null);
 

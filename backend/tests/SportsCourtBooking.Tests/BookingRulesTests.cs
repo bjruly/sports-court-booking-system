@@ -133,7 +133,7 @@ public class BookingRulesTests
     [InlineData(17, 30, 19, 0)]  // không phải giờ tròn
     [InlineData(5, 0, 7, 0)]     // trước giờ mở cửa
     [InlineData(21, 0, 23, 0)]   // quá giờ đóng cửa
-    [InlineData(6, 0, 11, 0)]    // 5 giờ liên tiếp, vượt tối đa 4 giờ
+    [InlineData(6, 0, 11, 0)]    // 5 giờ liền nhau, vượt tối đa 4 giờ
     public void ValidateTimeRange_RejectsInvalidRanges(int startHour, int startMinute, int endHour, int endMinute)
     {
         var error = BookingRules.ValidateTimeRange(
@@ -159,6 +159,29 @@ public class BookingRulesTests
         var error = BookingRules.ValidateTimeRange(Today, new TimeOnly(startHour, 0), new TimeOnly(startHour + 1, 0), Now);
 
         Assert.Equal(shouldBeRejected, error is not null);
+    }
+
+    // ---------- Ngày nhận đặt ----------
+
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(30, true)]
+    [InlineData(31, false)]
+    public void ValidateAdvanceLimit_AcceptsUpTo30Days(int daysAhead, bool isValid)
+    {
+        Assert.Equal(isValid, BookingRules.ValidateAdvanceLimit(Today.AddDays(daysAhead), Now) is null);
+    }
+
+    [Theory]
+    [InlineData(10, 22, 12)]  // còn giờ hôm nay
+    [InlineData(20, 22, 12)]  // còn khung 21:00
+    [InlineData(21, 22, 13)]  // khung cuối đã bắt đầu
+    [InlineData(17, 18, 13)]  // cơ sở đóng cửa sớm
+    public void FirstBookableDate_MovesToTomorrow_AfterLastSlotStarts(int hour, int closingHour, int expectedDay)
+    {
+        Assert.Equal(
+            new DateOnly(2026, 11, expectedDay),
+            BookingRules.FirstBookableDate(new DateTime(2026, 11, 12, hour, 0, 0), closingHour));
     }
 
     // ---------- Khung giờ đã qua (dùng cho giao diện lịch) ----------

@@ -15,8 +15,11 @@ public static class BookingRules
     /// <summary>Giờ đóng cửa (khung cuối kết thúc 22:00, tức bắt đầu 21:00).</summary>
     public const int ClosingHour = 22;
 
-    /// <summary>Một booking gồm tối đa 4 khung 1 giờ liên tiếp.</summary>
+    /// <summary>Một booking gồm tối đa 4 khung 1 giờ liền nhau.</summary>
     public const int MaxSlotsPerBooking = 4;
+
+    /// <summary>Khách tự đặt trước tối đa bấy nhiêu ngày. Chủ sân đặt hộ tại quầy không bị giới hạn này.</summary>
+    public const int MaxAdvanceDays = 30;
 
     /// <summary>Từ giờ này trở đi tính phụ thu giờ cao điểm.</summary>
     public const int PeakStartHour = 17;
@@ -76,7 +79,7 @@ public static class BookingRules
 
     /// <summary>
     /// Chuẩn hóa danh sách giờ bắt đầu người dùng chọn (bỏ trùng, sắp xếp) và kiểm tra:
-    /// không rỗng, tối đa 4 khung, nằm trong giờ mở cửa, các khung liên tiếp nhau.
+    /// không rỗng, tối đa 4 khung, nằm trong giờ mở cửa, các khung liền nhau.
     /// </summary>
     public static bool TryNormalizeHours(IEnumerable<int>? input, out int[] hours, out string? error)
     {
@@ -91,7 +94,7 @@ public static class BookingRules
 
         if (hours.Length > MaxSlotsPerBooking)
         {
-            error = $"Mỗi lượt đặt tối đa {MaxSlotsPerBooking} khung giờ liên tiếp.";
+            error = $"Mỗi lượt đặt tối đa {MaxSlotsPerBooking} giờ liền nhau.";
             return false;
         }
 
@@ -105,7 +108,7 @@ public static class BookingRules
         {
             if (hours[i] != hours[i - 1] + 1)
             {
-                error = "Vui lòng chọn các khung giờ liên tiếp nhau.";
+                error = "Vui lòng chọn các giờ liền nhau.";
                 return false;
             }
         }
@@ -136,7 +139,7 @@ public static class BookingRules
 
         if (endTime.Hour - startTime.Hour > MaxSlotsPerBooking)
         {
-            return $"Mỗi lượt đặt tối đa {MaxSlotsPerBooking} giờ liên tiếp.";
+            return $"Mỗi lượt đặt tối đa {MaxSlotsPerBooking} giờ liền nhau.";
         }
 
         var today = DateOnly.FromDateTime(nowVietnam);
@@ -152,6 +155,23 @@ public static class BookingRules
 
         return null;
     }
+
+    /// <summary>Ngày xa nhất khách tự đặt được.</summary>
+    public static DateOnly LastBookableDate(DateTime nowVietnam)
+        => DateOnly.FromDateTime(nowVietnam).AddDays(MaxAdvanceDays);
+
+    /// <summary>Ngày gần nhất còn nhận đặt: hôm nay, hoặc ngày mai khi giờ cuối của hôm nay đã bắt đầu.</summary>
+    public static DateOnly FirstBookableDate(DateTime nowVietnam, int closingHour = ClosingHour)
+    {
+        var today = DateOnly.FromDateTime(nowVietnam);
+        return IsSlotInPast(today, closingHour - 1, nowVietnam) ? today.AddDays(1) : today;
+    }
+
+    /// <summary>Kiểm tra giới hạn đặt trước của khách. Trả về null nếu hợp lệ.</summary>
+    public static string? ValidateAdvanceLimit(DateOnly date, DateTime nowVietnam)
+        => date > LastBookableDate(nowVietnam)
+            ? $"Chỉ nhận đặt trước tối đa {MaxAdvanceDays} ngày, đến hết ngày {LastBookableDate(nowVietnam):dd/MM/yyyy}."
+            : null;
 
     /// <summary>
     /// Các giờ tròn khách đặt được ở một cơ sở: phần giao giữa giờ hoạt động của cơ sở và khung giờ của hệ thống.

@@ -81,6 +81,62 @@ public class OwnerWalkInBookingTests
     }
 
     [Fact]
+    public async Task AdvanceLimit_AppliesToCustomers_ButNotToOwnerWalkIns()
+    {
+        await using var context = CreateContext();
+        await context.Database.EnsureCreatedAsync();
+        var service = CreateService(context);
+        var farDate = VietnamClock.Today.AddDays(45);
+
+        var customer = await service.CreateBookingAsync(new CreateBookingRequest
+        {
+            UserId = 2,
+            CourtId = 1,
+            BookingDate = farDate,
+            StartTime = new TimeOnly(10, 0),
+            EndTime = new TimeOnly(11, 0)
+        });
+        var walkIn = CreateRequest();
+        walkIn.BookingDate = farDate;
+        var owner = await service.CreateOwnerWalkInBookingAsync(3, walkIn);
+
+        Assert.False(customer.Success);
+        Assert.Contains("30 ngày", customer.Message);
+        Assert.True(owner.Success, owner.Message);
+    }
+
+    [Fact]
+    public async Task GetBookedSlotsAsync_ReturnsOnlyHoldingBookingsInRange()
+    {
+        await using var context = CreateContext();
+        await context.Database.EnsureCreatedAsync();
+        var today = VietnamClock.Today;
+        Booking Create(int courtId, int daysAhead, BookingStatus status) => new()
+        {
+            UserId = 2,
+            CourtId = courtId,
+            BookingDate = today.AddDays(daysAhead),
+            StartTime = new TimeOnly(10, 0),
+            EndTime = new TimeOnly(12, 0),
+            TotalPrice = 1m,
+            Status = status,
+            CreatedAt = DateTime.UtcNow
+        };
+        context.Bookings.AddRange(
+            Create(1, 1, BookingStatus.Confirmed),
+            Create(1, 2, BookingStatus.Cancelled),
+            Create(1, 8, BookingStatus.Confirmed),
+            Create(2, 1, BookingStatus.Confirmed));
+        await context.SaveChangesAsync();
+
+        var slots = await CreateService(context).GetBookedSlotsAsync([1], today, today.AddDays(6));
+
+        var slot = Assert.Single(slots);
+        Assert.Equal(today.AddDays(1), slot.BookingDate);
+        Assert.Equal(new TimeOnly(12, 0), slot.EndTime);
+    }
+
+    [Fact]
     public async Task CreateOwnerWalkInBookingAsync_RejectsCourtOwnedByAnotherOwner()
     {
         await using var context = CreateContext();

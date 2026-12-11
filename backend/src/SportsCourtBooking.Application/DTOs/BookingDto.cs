@@ -69,3 +69,6 @@ public class BookingDetailDto : BookingDto
 
     public string? ReviewComment { get; set; }
 }
+
+/// <summary>Khoảng giờ đang bị một đơn giữ chỗ, không kèm thông tin khách.</summary>
+public sealed record BookedSlotDto(int CourtId, DateOnly BookingDate, TimeOnly StartTime, TimeOnly EndTime);

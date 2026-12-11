@@ -8,6 +8,8 @@ public class CourtDto
     public string Name { get; set; } = string.Empty;
     public int? FacilityId { get; set; }
     public string? FacilityName { get; set; }
+    public string? FacilityAddress { get; set; }
+    public string? FacilityPhone { get; set; }
     public string? FacilityOpenTime { get; set; }
     public string? FacilityCloseTime { get; set; }
     public int CourtTypeId { get; set; }

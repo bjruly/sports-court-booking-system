@@ -12,7 +12,8 @@ public static class SlotSelectionRules
         IEnumerable<int>? requestedHours,
         IReadOnlyCollection<int> bookedHours,
         IReadOnlyCollection<int> pastHours,
-        IReadOnlyCollection<int>? closedHours = null)
+        IReadOnlyCollection<int>? closedHours = null,
+        bool hasOtherFreeHours = true)
     {
         if (!BookingRules.TryNormalizeHours(requestedHours, out var hours, out _))
         {
@@ -48,9 +49,9 @@ public static class SlotSelectionRules
 
         var nextStep = kept.Length > 0
             ? $"Vẫn giữ {FormatRanges(kept)} cho bạn."
-            : "Vui lòng chọn giờ khác.";
+            : hasOtherFreeHours ? "Vui lòng chọn giờ khác." : null;
 
-        return new RestoredSelection(kept, $"Khung {string.Join(", khung ", reasons)}. {nextStep}");
+        return new RestoredSelection(kept, $"Khung {string.Join(", khung ", reasons)}. {nextStep}".TrimEnd());
     }
 
     private static int[] LongestRun(IEnumerable<int> hours)

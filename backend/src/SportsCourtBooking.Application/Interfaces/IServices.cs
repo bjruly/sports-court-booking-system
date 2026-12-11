@@ -15,6 +15,8 @@ public interface IBookingService
     /// <param name="includeInactive">false: chỉ lấy đơn đang giữ giờ (Pending/Confirmed/Completed), dùng cho lưới lịch của khách.
     /// true: lấy cả đơn đã hủy/hết hạn, dùng cho trang quản trị.</param>
     Task<List<BookingDto>> GetBookingsByDateAsync(DateOnly date, int? courtId = null, bool includeInactive = false);
+    /// <summary>Các khoảng giờ đang bị giữ của những sân này, từ ngày <paramref name="from"/> đến hết ngày <paramref name="to"/>.</summary>
+    Task<List<BookedSlotDto>> GetBookedSlotsAsync(IReadOnlyCollection<int> courtIds, DateOnly from, DateOnly to);
     Task<List<BookingDto>> GetOwnerBookingsAsync(int ownerId, DateOnly? date = null, int? courtId = null, BookingStatus? status = null);
     Task<List<BookingDto>> GetOwnerBookingsForCalendarAsync(int ownerId, DateOnly startDate, DateOnly endDate, int? courtId = null);
     Task<List<BookingDto>> GetBookingsByUserAsync(

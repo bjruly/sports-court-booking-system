@@ -50,6 +50,14 @@ public class SlotSelectionRulesTests
             result.Message);
     }
 
+    [Fact]
+    public void Restore_DoesNotSuggestAnotherHour_WhenTheDayHasNone()
+    {
+        var result = SlotSelectionRules.Restore([18, 19], bookedHours: [], pastHours: [18, 19], hasOtherFreeHours: false);
+
+        Assert.Equal("Khung 18:00–20:00 đã qua.", result.Message);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData(new int[0])]

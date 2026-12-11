@@ -39,7 +39,7 @@ Danh sách thành viên và phân công đầy đủ của đồ án học kì �
 
 | Người dùng | Nơi dùng | Làm được gì |
 |---|---|---|
-| Khách hàng | Web | Tìm sân theo môn, khu vực, ngày, giờ, giá; xem lịch trống; đặt tối đa 4 giờ liền nhau; áp voucher; thanh toán mô phỏng; xem và hủy đơn; đánh giá sau khi chơi |
+| Khách hàng | Web | Tìm sân theo môn, khu vực, ngày, giờ, giá; xem lịch trống; đặt tối đa 4 giờ liền nhau, trước tối đa 30 ngày; áp voucher; thanh toán mô phỏng; xem và hủy đơn; đánh giá sau khi chơi |
 | Chủ sân | Web, `/Owner` | Quản lý cơ sở, sân, giá cao điểm, voucher; xem lịch tuần; đặt hộ khách vãng lai; check-in; xử lý hoàn tiền; phản hồi đánh giá; xem doanh thu |
 | Nhân viên | Web, `/Booking` | Xem, xác nhận và hủy đơn |
 | Quản trị viên | WinForms | Thống kê, lịch đặt theo ngày, khách hàng, chủ sân, duyệt cơ sở, danh mục, đánh giá vi phạm, theo dõi hoàn tiền, báo cáo, lịch sử thao tác |
