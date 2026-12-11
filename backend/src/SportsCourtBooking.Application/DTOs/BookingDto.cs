@@ -43,11 +43,22 @@ public class BookingDto
     public PaymentStatus? PaymentStatus { get; set; }
     public RefundStatus? RefundStatus { get; set; }
     public bool IsPaid { get; set; }
+
+    /// <summary>Đơn đã giữ sân, khách sẽ trả tiền mặt khi tới nơi.</summary>
+    public bool PaysAtVenue { get; set; }
 }
 
 public class BookingDetailDto : BookingDto
 {
     public string Location { get; set; } = string.Empty;
+
+    public string Sport { get; set; } = string.Empty;
+
+    public string? FacilityName { get; set; }
+
+    public string? FacilityAddress { get; set; }
+
+    public string? FacilityPhone { get; set; }
 
     public string? Note { get; set; }
 

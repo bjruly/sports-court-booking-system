@@ -57,7 +57,7 @@ public static class SlotSelectionRules
         }
 
         var nextStep = kept.Length > 0
-            ? $"Vẫn giữ {FormatRanges(kept)} cho bạn."
+            ? $"Bạn vẫn đang chọn {FormatRanges(kept)}."
             : "Vui lòng chọn giờ khác.";
 
         return new RestoredSelection(kept, $"Khung {string.Join(", khung ", reasons)}. {nextStep}");

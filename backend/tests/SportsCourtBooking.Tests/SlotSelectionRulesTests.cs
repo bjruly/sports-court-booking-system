@@ -19,7 +19,7 @@ public class SlotSelectionRulesTests
         var result = SlotSelectionRules.Restore([16, 17, 18], bookedHours: [18], pastHours: []);
 
         Assert.Equal(new[] { 16, 17 }, result.Hours);
-        Assert.Equal("Khung 18:00 – 19:00 đã có người đặt. Vẫn giữ 16:00 – 18:00 cho bạn.", result.Message);
+        Assert.Equal("Khung 18:00 – 19:00 đã có người đặt. Bạn vẫn đang chọn 16:00 – 18:00.", result.Message);
     }
 
     [Fact]
@@ -28,7 +28,7 @@ public class SlotSelectionRulesTests
         var result = SlotSelectionRules.Restore([6, 7, 8], bookedHours: [], pastHours: [], closedHours: [6, 7]);
 
         Assert.Equal(new[] { 8 }, result.Hours);
-        Assert.Equal("Khung 06:00 – 08:00 ngoài giờ mở cửa. Vẫn giữ 08:00 – 09:00 cho bạn.", result.Message);
+        Assert.Equal("Khung 06:00 – 08:00 ngoài giờ mở cửa. Bạn vẫn đang chọn 08:00 – 09:00.", result.Message);
     }
 
     [Fact]
@@ -57,7 +57,7 @@ public class SlotSelectionRulesTests
 
         Assert.Equal(new[] { 20 }, result.Hours);
         Assert.Equal(
-            "Khung 18:00 – 19:00 đã nằm trong lịch của bạn, khung 19:00 – 20:00 đã có người đặt. Vẫn giữ 20:00 – 21:00 cho bạn.",
+            "Khung 18:00 – 19:00 đã nằm trong lịch của bạn, khung 19:00 – 20:00 đã có người đặt. Bạn vẫn đang chọn 20:00 – 21:00.",
             result.Message);
     }
 

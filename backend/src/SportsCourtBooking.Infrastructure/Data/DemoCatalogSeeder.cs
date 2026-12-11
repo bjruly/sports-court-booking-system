@@ -57,7 +57,7 @@ public static class DemoCatalogSeeder
             {
                 OwnerId = demoOwnerId,
                 Name = "Cơ sở Cầu Lông Nam Sài Gòn - Quận 7",
-                Address = "Quận 7, TP. Hồ Chí Minh",
+                Address = "328 Nguyễn Thị Thập, Tân Quy, Quận 7, TP. Hồ Chí Minh",
                 PhoneNumber = "0901111001",
                 Description = "Cụm 3 sân cầu lông thảm Yonex đạt chuẩn BWF thi đấu, hệ thống đèn LED chống chói.",
                 OpenTime = "06:00",
@@ -70,7 +70,7 @@ public static class DemoCatalogSeeder
             {
                 OwnerId = demoOwnerId,
                 Name = "Cơ sở Cầu Lông Chu Văn An - Bình Thạnh",
-                Address = "Bình Thạnh, TP. Hồ Chí Minh",
+                Address = "45 Chu Văn An, Phường 26, Bình Thạnh, TP. Hồ Chí Minh",
                 PhoneNumber = "0901111002",
                 Description = "Cụm 3 sân cầu lông thảm cao su chống sốc, không gian thoáng mát và có khán đài.",
                 OpenTime = "06:00",
@@ -83,7 +83,7 @@ public static class DemoCatalogSeeder
             {
                 OwnerId = demoOwnerId,
                 Name = "Cụm Sân Bóng Đá Mini Thủ Đức",
-                Address = "Thủ Đức, TP. Hồ Chí Minh",
+                Address = "120 Võ Văn Ngân, Bình Thọ, Thủ Đức, TP. Hồ Chí Minh",
                 PhoneNumber = "0901111003",
                 Description = "Tổ hợp sân bóng đá mini cỏ nhân tạo 5 người và 7 người tiêu chuẩn FIFA, thoát nước mưa tốt.",
                 OpenTime = "06:00",
@@ -96,7 +96,7 @@ public static class DemoCatalogSeeder
             {
                 OwnerId = demoOwnerId,
                 Name = "Trung Tâm Pickleball Quận 10",
-                Address = "Quận 10, TP. Hồ Chí Minh",
+                Address = "210 Thành Thái, Phường 12, Quận 10, TP. Hồ Chí Minh",
                 PhoneNumber = "0901111004",
                 Description = "Cụm 3 sân Pickleball mặt acrylic cao cấp chuẩn thi đấu, có mái che mát mẻ ban ngày.",
                 OpenTime = "06:00",
@@ -109,7 +109,7 @@ public static class DemoCatalogSeeder
             {
                 OwnerId = demoOwnerId,
                 Name = "CLB Tennis Thảo Điền - Quận 2",
-                Address = "Quận 2, TP. Hồ Chí Minh",
+                Address = "18 Nguyễn Văn Hưởng, Thảo Điền, Quận 2, TP. Hồ Chí Minh",
                 PhoneNumber = "0901111005",
                 Description = "Cụm sân tennis mặt cứng Plexicushion tiêu chuẩn Grand Slam và sân có mái che.",
                 OpenTime = "06:00",

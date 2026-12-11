@@ -139,6 +139,10 @@ public class BookingService : IBookingService
                 RefundStatus = booking.Payment != null && booking.Payment.Refund != null
                     ? booking.Payment.Refund.Status
                     : null,
+                PaysAtVenue = booking.Status == BookingStatus.Confirmed
+                    && booking.Payment != null
+                    && booking.Payment.Status == PaymentStatus.Unpaid
+                    && booking.Payment.PaymentMethod == nameof(PaymentMethodType.CashAtVenue),
                 IsPaid = booking.Payment != null
                     && (booking.Payment.Status == PaymentStatus.Paid
                         || booking.Payment.Status == PaymentStatus.DemoPaid)
@@ -186,6 +190,10 @@ public class BookingService : IBookingService
                 VoucherCode = booking.VoucherCode,
                 DiscountAmount = booking.DiscountAmount,
                 PaymentStatus = booking.Payment != null ? (PaymentStatus?)booking.Payment.Status : null,
+                PaysAtVenue = booking.Status == BookingStatus.Confirmed
+                    && booking.Payment != null
+                    && booking.Payment.Status == PaymentStatus.Unpaid
+                    && booking.Payment.PaymentMethod == nameof(PaymentMethodType.CashAtVenue),
                 IsPaid = booking.Payment != null
                     && (booking.Payment.Status == PaymentStatus.Paid
                         || booking.Payment.Status == PaymentStatus.DemoPaid)
@@ -563,6 +571,7 @@ public class BookingService : IBookingService
         await using var transaction = _context.Database.IsRelational()
             ? await _context.Database.BeginTransactionAsync()
             : null;
+        bool collectsCash;
 
         if (transaction is null)
         {
@@ -573,7 +582,9 @@ public class BookingService : IBookingService
             }
 
             await _context.Entry(booking).Reference(item => item.Payment).LoadAsync();
-            if (!PaymentStatusRules.IsPaid(booking.Payment?.Status))
+            collectsCash = PaymentStatusRules.PaysAtVenue(
+                booking.Status, booking.Payment?.Status, booking.Payment?.PaymentMethod);
+            if (!collectsCash && !PaymentStatusRules.IsPaid(booking.Payment?.Status))
             {
                 return (false, "Chỉ có thể check-in booking đã thanh toán.");
             }
@@ -584,11 +595,35 @@ public class BookingService : IBookingService
                 return (false, failureMessage);
             }
 
+            if (collectsCash)
+            {
+                booking.Payment!.Status = PaymentStatus.Paid;
+                booking.Payment.PaidAt = now;
+                booking.Payment.UpdatedAt = now;
+            }
+
             booking.CheckInAt = now;
             booking.UpdatedAt = now;
         }
         else
         {
+            // Khách hẹn trả tiền mặt: thu tiền cùng lúc check-in. Check-in hỏng thì transaction bỏ luôn lần thu này.
+            var checkInIds = bookingScope
+                .Where(booking =>
+                    booking.Status == BookingStatus.Confirmed &&
+                    booking.BookingDate == today &&
+                    booking.CheckInAt == null)
+                .Select(booking => booking.Id);
+            collectsCash = await _context.Payments
+                .Where(payment =>
+                    checkInIds.Contains(payment.BookingId) &&
+                    payment.Status == PaymentStatus.Unpaid &&
+                    payment.PaymentMethod == nameof(PaymentMethodType.CashAtVenue))
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(payment => payment.Status, PaymentStatus.Paid)
+                    .SetProperty(payment => payment.PaidAt, now)
+                    .SetProperty(payment => payment.UpdatedAt, now)) > 0;
+
             var updated = await bookingScope
                 .Where(booking =>
                     booking.Status == BookingStatus.Confirmed &&
@@ -631,7 +666,8 @@ public class BookingService : IBookingService
             }
         }
 
-        _context.RecordActivity(UserRole.CourtOwner, actorUserId, "Ghi nhận khách đến sân", $"Đơn #{bookingId}");
+        _context.RecordActivity(UserRole.CourtOwner, actorUserId, 
+            collectsCash ? "Ghi nhận khách đến sân và thu tiền mặt" : "Ghi nhận khách đến sân", $"Đơn #{bookingId}");
         await _context.SaveChangesAsync();
         if (transaction is not null)
         {
@@ -639,7 +675,7 @@ public class BookingService : IBookingService
         }
 
         _logger.LogInformation("Chủ sân {ActorUserId} đã check-in đơn {BookingId}", actorUserId, bookingId);
-        return (true, "Đã ghi nhận khách check-in.");
+        return (true, collectsCash ? "Đã ghi nhận khách check-in và thu tiền mặt." : "Đã ghi nhận khách check-in.");
     }
 
     private static string? GetCheckInFailureMessage(
@@ -1050,6 +1086,11 @@ public class BookingService : IBookingService
                     ? b.Court.Location
                     : string.Empty,
 
+                Sport = b.Court != null && b.Court.CourtType != null ? b.Court.CourtType.Name : string.Empty,
+                FacilityName = b.Court != null && b.Court.Facility != null ? b.Court.Facility.Name : null,
+                FacilityAddress = b.Court != null && b.Court.Facility != null ? b.Court.Facility.Address : null,
+                FacilityPhone = b.Court != null && b.Court.Facility != null ? b.Court.Facility.PhoneNumber : null,
+
                 BookingDate = b.BookingDate,
                 StartTime = b.StartTime,
                 EndTime = b.EndTime,
@@ -1062,6 +1103,10 @@ public class BookingService : IBookingService
                 CreatedAt = b.CreatedAt,
                 ExpiresAt = b.ExpiresAt,
 
+                PaysAtVenue = b.Status == BookingStatus.Confirmed
+                    && b.Payment != null
+                    && b.Payment.Status == PaymentStatus.Unpaid
+                    && b.Payment.PaymentMethod == nameof(PaymentMethodType.CashAtVenue),
                 IsPaid = b.Payment != null
                     && (b.Payment.Status == PaymentStatus.Paid || b.Payment.Status == PaymentStatus.DemoPaid),
                 PaymentStatus = b.Payment != null ? b.Payment.Status : null,

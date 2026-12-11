@@ -56,6 +56,11 @@ public sealed class PaymentService : IPaymentService
             return (true, "Đơn này đã được thanh toán.");
         }
 
+        if (PaymentStatusRules.PaysAtVenue(booking.Status, booking.Payment.Status, booking.Payment.PaymentMethod))
+        {
+            return (true, "Đơn này đã được giữ sân, bạn trả tiền mặt khi tới nơi.");
+        }
+
         var now = DateTime.UtcNow;
         if (booking.Status != BookingStatus.Pending
             || !booking.ExpiresAt.HasValue
@@ -65,10 +70,16 @@ public sealed class PaymentService : IPaymentService
             return (false, "Đơn đã hết hạn hoặc không còn ở trạng thái chờ thanh toán.");
         }
 
+        // Trả tiền mặt tại sân: giữ sân ngay nhưng tiền chỉ được ghi nhận khi chủ sân thu lúc khách tới.
+        var paysAtVenue = method == PaymentMethodType.CashAtVenue;
         booking.Payment.PaymentMethod = method.ToString();
-        booking.Payment.Status = PaymentStatus.DemoPaid;
-        booking.Payment.TransactionCode = $"DEMO-PAY-{Guid.NewGuid():N}";
-        booking.Payment.PaidAt = now;
+        if (!paysAtVenue)
+        {
+            booking.Payment.Status = PaymentStatus.DemoPaid;
+            booking.Payment.TransactionCode = $"DEMO-PAY-{Guid.NewGuid():N}";
+            booking.Payment.PaidAt = now;
+        }
+
         booking.Payment.UpdatedAt = now;
         booking.Status = BookingStatus.Confirmed;
         booking.ExpiresAt = null;
@@ -81,7 +92,9 @@ public sealed class PaymentService : IPaymentService
         }
 
         _logger.LogInformation("Demo payment recorded for booking {BookingId}", bookingId);
-        return (true, "Thanh toán thành công.");
+        return paysAtVenue
+            ? (true, $"Đã giữ sân. Bạn trả {VietnamCurrency.Format(booking.Payment.Amount)} tiền mặt khi tới nơi.")
+            : (true, "Thanh toán thành công.");
     }
 
     public async Task<(bool Success, string Message)> RequestRefundAsync(

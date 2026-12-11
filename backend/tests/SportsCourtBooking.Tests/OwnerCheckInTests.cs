@@ -60,6 +60,37 @@ public class OwnerCheckInTests
         Assert.Null(booking.CheckInAt);
     }
 
+    [Fact]
+    public async Task PayingAtVenue_HoldsCourt_AndMoneyIsRecordedAtCheckIn()
+    {
+        await using var context = CreateContext();
+        await context.Database.EnsureCreatedAsync();
+        var booking = await AddBookingAsync(context, BookingStatus.Pending, VietnamClock.Today);
+        booking.ExpiresAt = DateTime.UtcNow.AddMinutes(10);
+        booking.Payment!.Status = PaymentStatus.Unpaid;
+        booking.Payment.PaymentMethod = "Demo";
+        booking.Payment.PaidAt = null;
+        await context.SaveChangesAsync();
+        var payments = new PaymentService(context, NullLogger<PaymentService>.Instance);
+
+        var held = await payments.CompleteDemoPaymentAsync(booking.Id, 2, PaymentMethodType.CashAtVenue);
+
+        Assert.True(held.Success);
+        Assert.Contains("tiền mặt khi tới nơi", held.Message);
+        Assert.Equal(BookingStatus.Confirmed, booking.Status);
+        Assert.Null(booking.ExpiresAt);
+        Assert.Equal(PaymentStatus.Unpaid, booking.Payment.Status);
+        Assert.Null(booking.Payment.PaidAt);
+
+        var checkIn = await CreateService(context).CheckInOwnerBookingAsync(booking.Id, 3, 3);
+
+        Assert.True(checkIn.Success);
+        Assert.Contains("thu tiền mặt", checkIn.Message);
+        Assert.Equal(PaymentStatus.Paid, booking.Payment.Status);
+        Assert.NotNull(booking.Payment.PaidAt);
+        Assert.NotNull(booking.CheckInAt);
+    }
+
     private static async Task<Booking> AddBookingAsync(
         AppDbContext context,
         BookingStatus status,
